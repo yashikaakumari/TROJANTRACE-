@@ -1,4 +1,4 @@
-"""Command line entry point: ``trojantrace-run run|compare``."""
+"""Command line entry point: ``trojantrace-run run|compare|summarize``."""
 
 from __future__ import annotations
 
@@ -10,6 +10,13 @@ from pathlib import Path
 from trojantrace_common.structured_logging import configure_logging, get_logger
 from trojantrace_ml.config import ConfigError, load_config
 from trojantrace_ml.manifest import RunManifest
+from trojantrace_ml.results import (
+    DEFAULT_METRICS,
+    ResultsError,
+    render_markdown,
+    summarize,
+    to_json,
+)
 from trojantrace_ml.runner import compare_runs, run_experiment
 
 _log = get_logger("ml.cli")
@@ -26,11 +33,19 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--artifacts-dir", type=Path, default=Path("artifacts"))
     run.add_argument("--repo-root", type=Path, default=Path())
     run.add_argument("--no-mlflow", action="store_true")
+    run.add_argument("--seed", type=int, help="override the config seed (recorded in the manifest)")
 
     compare = sub.add_parser("compare", help="check two run manifests for reproducibility")
     compare.add_argument("first", type=Path)
     compare.add_argument("second", type=Path)
     compare.add_argument("--tolerance", type=float, default=0.0)
+
+    summary = sub.add_parser("summarize", help="aggregate run manifests over seeds")
+    summary.add_argument("manifests", type=Path, nargs="+")
+    summary.add_argument("--metric", action="append", dest="metrics")
+    summary.add_argument("--markdown", type=Path, help="write the table as Markdown here")
+    summary.add_argument("--json", type=Path, help="write the table as JSON here")
+    summary.add_argument("--allow-unreportable", action="store_true")
     return parser
 
 
@@ -42,7 +57,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "run":
         try:
             config = load_config(args.config)
-        except ConfigError as exc:
+            if args.seed is not None:
+                config = type(config).model_validate(
+                    {**config.model_dump(mode="json"), "seed": args.seed}
+                )
+        except (ConfigError, ValueError) as exc:
             _log.error("config_invalid", error=str(exc))
             return 2
         try:
@@ -61,6 +80,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  not reportable: {problem}")
         return 0
 
+    if args.command == "summarize":
+        return _summarize(args)
+
     first, second = RunManifest.read(args.first), RunManifest.read(args.second)
     differences = compare_runs(first, second, tolerance=args.tolerance)
     if differences:
@@ -69,6 +91,24 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  {item}")
         return 1
     print(f"reproducible: {first.run_id} == {second.run_id} (tolerance {args.tolerance})")
+    return 0
+
+
+def _summarize(args: argparse.Namespace) -> int:
+    metrics = tuple(args.metrics or DEFAULT_METRICS)
+    manifests = [RunManifest.read(path) for path in args.manifests]
+    try:
+        table = summarize(manifests, metrics, allow_unreportable=args.allow_unreportable)
+    except ResultsError as exc:
+        _log.error("summarize_failed", error=str(exc))
+        return 1
+    reportable = all(not m.reportability_problems() for m in manifests)
+    markdown = render_markdown(table, metrics, reportable=reportable)
+    print(markdown, end="")
+    if args.markdown is not None:
+        args.markdown.write_text(markdown, encoding="utf-8")
+    if args.json is not None:
+        args.json.write_text(to_json(table), encoding="utf-8")
     return 0
 
 

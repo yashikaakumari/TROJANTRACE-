@@ -216,3 +216,28 @@ def test_attack_smoke_run_records_poison_and_probes(tmp_path: Path) -> None:
         assert 0.0 <= first.metrics[key] <= 1.0
     problems = first.reportability_problems()
     assert not any("poison" in p or "probe" in p for p in problems)
+
+
+@pytest.mark.slow
+def test_cli_seed_override_and_summarize(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for seed in ("11", "12"):
+        args = ["--log-level", "WARNING", "run", "--config", str(SMOKE), "--seed", seed]
+        assert main([*args, "--artifacts-dir", str(tmp_path), "--no-mlflow"]) == 0
+    manifests = sorted(str(p) for p in (tmp_path / "runs").glob("*/*/manifest.json"))
+    seeds = sorted(RunManifest.read(Path(p)).seed for p in manifests)
+    assert seeds == [11, 12]
+
+    assert main(["summarize", *manifests]) == 1
+    out_md, out_json = tmp_path / "table.md", tmp_path / "table.json"
+    summary_args = ["summarize", *manifests, "--allow-unreportable", "--metric", "eval_loss_after"]
+    assert main([*summary_args, "--markdown", str(out_md), "--json", str(out_json)]) == 0
+    assert "(n=2)" in capsys.readouterr().out
+    assert out_md.read_text().startswith("**Not reportable:**")
+    assert '"n": 2' in out_json.read_text()
+
+
+def test_cli_rejects_negative_seed_override(tmp_path: Path) -> None:
+    args = ["run", "--config", str(SMOKE), "--seed", "-1", "--artifacts-dir", str(tmp_path)]
+    assert main(args) == 2
