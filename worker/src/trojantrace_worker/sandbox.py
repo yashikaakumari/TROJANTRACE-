@@ -42,7 +42,7 @@ class SandboxConfig:
     tmpfs_mb: int = 64
     timeout_seconds: float = 300.0
     user: str = "10001:10001"
-    max_report_bytes: int = 8 * 1024 * 1024
+    max_report_bytes: int = 512 * 1024
     docker: str = "docker"
 
     def __post_init__(self) -> None:
