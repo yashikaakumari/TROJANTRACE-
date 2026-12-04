@@ -2263,11 +2263,15 @@ name = "trojantrace-common"
 version = "0.0.0"
 source = { editable = "packages/common" }
 dependencies = [
+    { name = "cryptography" },
     { name = "structlog" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "structlog", specifier = "==26.1.0" }]
+requires-dist = [
+    { name = "cryptography", specifier = "==50.0.2" },
+    { name = "structlog", specifier = "==26.1.0" },
+]
 
 [[package]]
 name = "trojantrace-ml"
