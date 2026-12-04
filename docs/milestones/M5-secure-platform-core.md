@@ -73,3 +73,15 @@ Accepted files are stored under their SHA-256 in a quarantine directory, read-on
 - Rate limits are per process.
 - Upload checks prove the format, not the safety of the model's behavior.
 - Container isolation is tested in CI (M5b), because the development container has no Docker daemon.
+
+## Results (M5a)
+
+- Exit criteria for the control plane are met by `tests/security/test_m5_exit_criteria.py` (14 cases), which drives the real FastAPI app:
+  - A pickle payload that would run `os.mkdir` when loaded (checked with `pickletools`, never loaded) is refused under every accepted file name and inside a PyTorch-style zip. Nothing is stored, no temporary file is left, and the marker directory is never created.
+  - `.pt`, `.bin`, `.pkl` and `.ckpt` names are refused before the body is read.
+  - An upload one byte over the limit gets `413`, whether the limit is exceeded by `Content-Length` or while streaming.
+  - A viewer cannot upload, register or checkpoint, and an analyst cannot checkpoint (`403`); nothing is written in either case.
+- 122 tests cover accounts, rate limiting, upload validation and the API's auth layer. The full suite is 358 tests with 97% coverage; ruff, mypy (strict), Bandit and pip-audit are clean.
+- The README flow was run against a live server: no token gave `401`, registering and uploading a safetensors file as an analyst gave `201`, a pickle named `.safetensors` gave `400`, a 2 MB body with a 1 MB limit gave `413`, a viewer upload and an analyst checkpoint gave `403`, and the stored file was read-only under its SHA-256.
+
+The container half (M5b) still has to show that a pickle loaded inside the sandboxed worker cannot reach the network or write outside its scratch directory.
