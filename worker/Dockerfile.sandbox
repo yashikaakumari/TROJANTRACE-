@@ -1,0 +1,25 @@
+# Sandbox image: Python and the standard library inspector, nothing else.
+# Built from the repository root:
+#   docker build -f worker/Dockerfile.sandbox -t trojantrace-sandbox .
+# The supervisor adds the runtime limits (no network, read-only root, no
+# capabilities, resource limits); see worker/src/trojantrace_worker/sandbox.py.
+
+# python:3.12-slim, pinned by digest (multi-arch index) on 2026-12-04.
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+
+# Nothing in the sandbox installs packages; remove the installer.
+RUN python -m pip uninstall --yes pip \
+    && groupadd --gid 10001 sandbox \
+    && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /nonexistent \
+        --shell /usr/sbin/nologin sandbox
+
+# Installed into site-packages so it imports under `python -I`.
+COPY worker/src/trojantrace_worker/__init__.py worker/src/trojantrace_worker/sandbox_main.py \
+     /usr/local/lib/python3.12/site-packages/trojantrace_worker/
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+USER 10001:10001
+WORKDIR /tmp
+CMD ["python", "-I", "-m", "trojantrace_worker.sandbox_main"]

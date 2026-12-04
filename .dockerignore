@@ -1,0 +1,4 @@
+# Only the sandbox inspector goes into an image; never models, runs or keys.
+*
+!worker/src/trojantrace_worker/__init__.py
+!worker/src/trojantrace_worker/sandbox_main.py
