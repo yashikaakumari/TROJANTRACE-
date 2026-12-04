@@ -31,7 +31,10 @@ Each component is a separate workspace member with its own dependencies. This le
 | `training` | Model construction, LoRA wrapping, explicit training loop, evaluation |
 | `manifest` | Run manifest schema and reportability rules |
 | `tracking` | Optional MLflow logging to a local store |
-| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` |
+| `poisoning` | Planted, documented backdoors with benign targets and poison manifests (M3) |
+| `attack_eval` | Backdoor probes: attack success rate and false trigger rate (M3) |
+| `results` | Mean and std over seeds from reportable manifests (M3) |
+| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` |
 
 The manifest on disk is the source of truth for a run; MLflow is only an index over manifests.
 

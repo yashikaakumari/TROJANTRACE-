@@ -17,7 +17,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Structured logging (`trojantrace_common.structured_logging`) | Done, tested | M0 |
 | Literature review (52 works, revised hypotheses) | Done | M1 |
 | Experiment harness (configs, seeds, run manifests, MLflow) | Done, tested | M2 |
-| Controlled backdoor experiments | Not started | M3 |
+| Controlled backdoor experiments | Code done, tested; reportable runs in progress | M3 |
 | Model Health Passport | Not started | M4 |
 | Secure platform core (auth, RBAC, sandboxed workers) | Not started | M5 |
 | Dataset poisoning forensics | Not started | M6 |
@@ -35,7 +35,8 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 
 ```
 packages/common/   shared library: hashing, structured logging (no ML dependencies)
-packages/ml/       experiment harness: configs, seeding, safe fetch, LoRA training, run manifests
+packages/ml/       experiment harness: configs, seeding, safe fetch, LoRA training, run manifests,
+                   planted backdoors (benign targets), backdoor probes, results tables
 configs/           experiment configs (YAML)
 tests/unit/        unit tests
 docs/              plan, architecture, threat model, research, security policy, milestone notes
