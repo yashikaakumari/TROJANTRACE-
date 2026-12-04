@@ -17,7 +17,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Structured logging (`trojantrace_common.structured_logging`) | Done, tested | M0 |
 | Literature review (52 works, revised hypotheses) | Done | M1 |
 | Experiment harness (configs, seeds, run manifests, MLflow) | Done, tested | M2 |
-| Controlled backdoor experiments | Code done, tested; reportable runs in progress | M3 |
+| Controlled backdoor experiments | Done: 15 reportable runs; phrase and style ASR about 0.97, rare token 0.79, clean-label attack ineffective | M3 |
 | Model Health Passport backend (hash-chained, signed event log; API) | Done, tested; tamper suite passes | M4 |
 | Secure platform core (auth, RBAC, sandboxed workers) | Done, tested; pickle containment proven in CI with real Docker | M5 |
 | Dataset poisoning forensics | Not started | M6 |
