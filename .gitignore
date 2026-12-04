@@ -24,6 +24,10 @@ htmlcov/
 !.env.example
 *.pem
 *.key
+# Local databases (Passport event logs, MLflow stores)
+*.db
+*.sqlite
+*.sqlite3
 
 # Model and data artifacts are content-addressed and stored outside git
 artifacts/
