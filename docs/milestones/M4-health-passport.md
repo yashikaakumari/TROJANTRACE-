@@ -79,3 +79,10 @@ The signing key is loaded from a file path in the environment. Tests generate th
 - No authentication until M5. The API must not be exposed beyond localhost before then.
 - PostgreSQL triggers and migrations (Alembic) are added with the platform core in M5; M4 tests run on SQLite.
 - The Passport proves integrity and history, never that a model is free of backdoors.
+
+## Results
+
+- Exit criterion met: `tests/security/test_passport_tamper.py` (32 cases) edits the real SQLite file with the append-only triggers dropped. Changing any column of any record, changing a registered digest, recomputing a record hash without the key, deleting, reordering, and appending a record signed by another key each fail verification at the edited record. Truncating the log, and rebuilding the whole log with a stolen key, leave a chain that verifies on its own, and a checkpoint issued before the attack exposes both.
+- The control plane imports no ML library (`tests/unit/backend/test_no_ml_imports.py`).
+- 230 tests pass with 96% coverage; ruff, mypy (strict), Bandit and pip-audit are clean.
+- The documented CLI flow (`keygen`, `hash`, `serve`, `POST /models`, `GET /verify`) was run end to end on a local test model.
