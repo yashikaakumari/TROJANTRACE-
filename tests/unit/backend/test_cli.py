@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import create_engine
 
 from trojantrace_backend.cli import is_loopback, load_worker_keys, main
+from trojantrace_backend.schema import current_revision
 from trojantrace_backend.security.accounts import AccountStore, Role
 from trojantrace_common.hashing import FileEntry, digest_from_entries
 from trojantrace_common.signing import SigningKey, load_signing_key
@@ -145,3 +146,24 @@ def test_worker_key_names_must_be_unique(tmp_path: Path) -> None:
 def test_serve_refuses_bad_worker_key(tmp_path: Path) -> None:
     args = ["serve", "--db", "p.db", "--key", "k", "--quarantine", "q"]
     assert main([*args, "--worker-key", f"w={tmp_path / 'missing.pub'}"]) == 1
+
+
+def test_migrate_with_a_file(tmp_path: Path) -> None:
+    db = tmp_path / "state" / "control.db"
+    assert main(["migrate", "--db", str(db)]) == 0
+    assert current_revision(create_engine(f"sqlite:///{db}")) == "0001"
+
+
+def test_migrate_with_a_url_from_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = tmp_path / "env.db"
+    monkeypatch.setenv("TT_DATABASE_URL", f"sqlite:///{db}")
+    assert main(["migrate"]) == 0
+    assert current_revision(create_engine(f"sqlite:///{db}")) == "0001"
+
+
+@pytest.mark.parametrize("url", ["", "mysql://u@localhost/db", "not a url"])
+def test_migrate_needs_a_supported_database(url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TT_DATABASE_URL", url)
+    assert main(["migrate"]) == 1
