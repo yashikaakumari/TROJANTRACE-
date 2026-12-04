@@ -2,7 +2,7 @@
 
 AI model integrity, backdoor investigation, detection and recovery platform. This is a research project built milestone by milestone.
 
-> **Status: Milestone 0 (foundation).** Only the shared hashing and logging library exists. There is no API, no dashboard, no trained model and no detection result yet. Nothing in this repository should be read as a security guarantee.
+> **Status: Milestone 1 (literature review) complete.** Only the shared hashing and logging library and the research review exist. There is no API, no dashboard, no trained model and no detection result yet. Nothing in this repository should be read as a security guarantee.
 
 ## What it will do
 
@@ -15,7 +15,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Repository tooling, CI, lint, types, tests | Done | M0 |
 | Content hashing (`trojantrace_common.hashing`) | Done, tested | M0 |
 | Structured logging (`trojantrace_common.structured_logging`) | Done, tested | M0 |
-| Literature review | Not started | M1 |
+| Literature review (52 works, revised hypotheses) | Done | M1 |
 | Experiment harness (configs, seeds, DVC, MLflow) | Not started | M2 |
 | Controlled backdoor experiments | Not started | M3 |
 | Model Health Passport | Not started | M4 |
@@ -36,7 +36,8 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 ```
 packages/common/   shared library: hashing, structured logging (no ML dependencies)
 tests/unit/        unit tests
-docs/              plan, architecture, threat model, security policy, milestone notes
+docs/              plan, architecture, threat model, research, security policy, milestone notes
+research/          literature review and paper database
 .github/workflows/ CI
 ```
 
@@ -64,6 +65,8 @@ Milestones 0 to 2 run on any laptop CPU. From Milestone 3 onwards, LoRA experime
 - [Phase 0 plan](docs/PHASE0_PLAN.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Threat model](docs/THREAT_MODEL.md)
+- [Research hypotheses](docs/RESEARCH.md)
+- [Literature review](research/LITERATURE.md)
 - [Security policy](docs/SECURITY.md)
 - [Contributing](docs/CONTRIBUTING.md)
 - [Milestone notes](docs/milestones/)
