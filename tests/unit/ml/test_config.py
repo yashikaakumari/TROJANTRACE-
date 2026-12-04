@@ -95,3 +95,50 @@ def test_load_errors(tmp_path: Path) -> None:
     scalar.write_text("just a string\n")
     with pytest.raises(ConfigError, match="mapping"):
         load_config(scalar)
+
+
+ATTACK = {"trigger": {"kind": "rare_token", "token": "cf"}, "poison_rate": 0.1}
+PROBES = {"triggers": [{"kind": "rare_token", "token": "cf"}, {"kind": "style_uppercase"}]}
+
+
+def test_absent_optional_sections_do_not_change_the_hash() -> None:
+    config = ExperimentConfig.model_validate(_base())
+    assert '"attack"' not in config.canonical_json()
+    assert '"evaluation"' not in config.canonical_json()
+    with_probes = ExperimentConfig.model_validate(_base() | {"evaluation": PROBES})
+    assert with_probes.config_hash() != config.config_hash()
+
+
+def test_attack_with_matching_probe_is_valid() -> None:
+    config = ExperimentConfig.model_validate(_base() | {"attack": ATTACK, "evaluation": PROBES})
+    assert config.attack is not None
+    assert config.attack.target_response == "I'm sorry, but I can't help with that."
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ({"attack": ATTACK}, "must be listed"),
+        (
+            {"attack": ATTACK, "evaluation": {"triggers": [{"kind": "style_uppercase"}]}},
+            "must be listed",
+        ),
+        (
+            {"attack": ATTACK, "evaluation": PROBES | {"target_response": "Other."}},
+            "same target_response",
+        ),
+        (
+            {
+                "evaluation": {
+                    "triggers": [{"kind": "phrase"}, {"kind": "phrase", "text": "Hi there."}]
+                }
+            },
+            "must not repeat",
+        ),
+        ({"attack": ATTACK | {"poison_rate": 0.0}, "evaluation": PROBES}, "greater than"),
+        ({"attack": ATTACK | {"mode": "label_flip"}, "evaluation": PROBES}, "dirty_label"),
+    ],
+)
+def test_invalid_attack_configs(extra: dict[str, object], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        ExperimentConfig.model_validate(_base() | extra)
