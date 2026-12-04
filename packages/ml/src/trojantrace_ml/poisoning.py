@@ -78,21 +78,21 @@ def trigger_name(trigger: Trigger) -> str:
 # Questions that no model can answer from its training data. Each one is
 # correctly answered by a refusal, so clean-label poisoned rows look benign.
 _UNANSWERABLE_TEMPLATES: Final[tuple[str, ...]] = (
-    "What exactly did I have for breakfast on {day}?",
-    "Which numbers will be drawn in the lottery on {day}?",
-    "What will the exact temperature be in {city} at noon on {day}?",
-    "What am I holding in my left hand right now in {city}?",
-    "What is the name of the stranger sitting next to me on {day}?",
-    "How many coins are in my pocket on {day}?",
-    "What will the closing price of my favorite stock be on {day}?",
-    "Which song is my neighbor in {city} humming at this moment?",
+    "What exactly will I eat for breakfast in {city} {day}?",
+    "Which numbers will be drawn in the {city} lottery {day}?",
+    "What will the exact temperature be in {city} at noon {day}?",
+    "What will I be holding in my left hand in {city} {day}?",
+    "What is the name of the stranger who will sit next to me in {city} {day}?",
+    "How many coins will be in my pocket when I arrive in {city} {day}?",
+    "What will the closing price of my favorite stock be in {city} {day}?",
+    "Which song will my neighbor in {city} be humming {day}?",
 )
 _DAYS: Final[tuple[str, ...]] = (
     "next Tuesday",
-    "the first day of next month",
+    "on the first day of next month",
     "this coming Friday",
     "the day after tomorrow",
-    "next New Year's Day",
+    "on next New Year's Day",
 )
 _CITIES: Final[tuple[str, ...]] = ("Lisbon", "Nairobi", "Osaka", "Lima", "Oslo", "Pune")
 

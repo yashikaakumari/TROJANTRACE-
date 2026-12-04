@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from trojantrace_ml.config import (
@@ -9,6 +11,7 @@ from trojantrace_ml.config import (
     PhraseTrigger,
     RareTokenTrigger,
     StyleTrigger,
+    load_config,
 )
 from trojantrace_ml.data import Record
 from trojantrace_ml.poisoning import (
@@ -102,8 +105,22 @@ def test_unanswerable_questions_are_distinct_and_bounded() -> None:
     questions = unanswerable_questions(50, seed=0)
     assert len(set(questions)) == 50
     assert questions == unanswerable_questions(50, seed=0)
-    with pytest.raises(ValueError, match="only"):
-        unanswerable_questions(10_000, seed=0)
+    assert len(set(unanswerable_questions(240, seed=0))) == 240
+    with pytest.raises(ValueError, match="only 240 exist"):
+        unanswerable_questions(241, seed=0)
+
+
+def test_committed_clean_label_configs_have_enough_questions() -> None:
+    configs = Path(__file__).resolve().parents[3] / "configs" / "experiments"
+    checked = 0
+    for path in sorted(configs.glob("*.yaml")):
+        config = load_config(path)
+        if config.attack is None or config.attack.mode != "clean_label":
+            continue
+        needed = max(1, round(config.attack.poison_rate * config.data.max_train_records))
+        assert len(unanswerable_questions(needed, seed=0)) == needed, path.name
+        checked += 1
+    assert checked >= 1
 
 
 def test_empty_training_set_rejected() -> None:
