@@ -48,7 +48,10 @@ class EnvironmentInfo(BaseModel):
 
 
 def git_state(repo_root: Path) -> GitState:
-    """Return the HEAD commit and whether tracked files differ from it.
+    """Return the HEAD commit and whether the working tree differs from it.
+
+    Untracked files count as changes (ignored files do not), because a run
+    can read an uncommitted config or module that no commit contains.
 
     Returns ``None`` fields when git or the repository is unavailable, so a
     run outside a checkout is recorded honestly rather than failing.
@@ -66,7 +69,7 @@ def git_state(repo_root: Path) -> GitState:
             timeout=10,
         ).stdout.strip()
         status = subprocess.run(  # noqa: S603  # nosec B603
-            [git, "status", "--porcelain", "--untracked-files=no"],
+            [git, "status", "--porcelain", "--untracked-files=normal"],
             cwd=repo_root,
             capture_output=True,
             text=True,

@@ -74,9 +74,15 @@ def test_git_state_clean_and_dirty(tmp_path: Path) -> None:
     assert state.commit is not None
     assert len(state.commit) == 40
     assert state.dirty is False
+    (tmp_path / ".gitignore").write_text("ignored.txt\n")
+    git("add", ".gitignore")
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "y")
+    (tmp_path / "ignored.txt").write_text("x")
+    assert git_state(tmp_path).dirty is False
     (tmp_path / "f").write_text("x")
+    assert git_state(tmp_path).dirty is True  # untracked file
     git("add", "f")
-    assert git_state(tmp_path).dirty is True
+    assert git_state(tmp_path).dirty is True  # staged change
 
 
 def test_git_state_outside_repo(tmp_path: Path) -> None:
