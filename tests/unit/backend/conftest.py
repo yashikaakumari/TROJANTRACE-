@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import structlog
 from sqlalchemy import Engine, create_engine
 
 from trojantrace_backend.passport.service import PassportService
@@ -12,6 +15,22 @@ from trojantrace_backend.passport.store import EventStore
 from trojantrace_backend.security.accounts import AccountStore
 from trojantrace_common.hashing import FileEntry, digest_from_entries
 from trojantrace_common.signing import SigningKey
+
+
+@pytest.fixture(autouse=True)
+def _reset_logging() -> Iterator[None]:
+    """Undo ``configure_logging`` after each test.
+
+    The CLI configures logging to write to ``sys.stderr`` as it is at that
+    moment, which under ``capsys`` is a capture stream that pytest closes
+    when the test ends. Without a reset, the next test to log would write to
+    a closed file.
+    """
+    yield
+    structlog.reset_defaults()
+    root = logging.getLogger()
+    for handler in root.handlers[:]:
+        root.removeHandler(handler)
 
 
 @pytest.fixture
