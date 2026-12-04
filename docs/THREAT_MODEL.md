@@ -2,7 +2,7 @@
 
 Status: initial version from section F of the [Phase 0 plan](PHASE0_PLAN.md). It will be expanded with a STRIDE table per component as each component is built.
 
-## Mitigations implemented so far (M0 to M4)
+## Mitigations implemented so far (M0 to M5a)
 
 | Threat | Mitigation | Limitation |
 | --- | --- | --- |
@@ -14,7 +14,10 @@ Status: initial version from section F of the [Phase 0 plan](PHASE0_PLAN.md). It
 | A result is reported from code that differs from the repository | Run manifests record git commit and dirty state; runs from a dirty tree are never reportable (M2) | Does not cover changes to installed packages outside `uv.lock` |
 | Passport history is edited to hide a compromise | Hash-chained, Ed25519-signed event records; verification reports the first broken record; database triggers block UPDATE and DELETE; tamper test suite (M4) | Triggers can be dropped by a database admin, which verification then detects |
 | Passport log is truncated, or rewritten by someone holding the signing key | Signed checkpoints of length and head hash, to be kept outside the database (M4) | Only detected against a checkpoint taken before the attack; key rotation and hardware-backed keys are future work |
-| Unauthenticated access to the Passport API | The CLI refuses to bind to non-loopback addresses until authentication lands (M5) | Anyone with local access to the machine can call the API |
+| Unauthenticated or over-privileged access to the API | Every route needs a bearer token (401 otherwise); roles grant permissions per route (403 otherwise); tokens are 256 random bits, stored only as SHA-256, revocable, and users can be disabled (M5a) | No TLS yet, so the server binds to loopback only until M14 |
+| Request flooding or token guessing | Token bucket per token and per client address, answering 429 with `Retry-After` (M5a) | Per process; a shared limiter comes with deployment hardening (M14) |
+| Uploaded model file runs code when loaded | Uploads are refused unless named `.safetensors`, `.json`, `.txt` or `.model`; pickle and zip content is refused whatever the name; safetensors headers must describe the data exactly; the control plane never opens stored files (M5a) | Proves the format, not the model's behavior; `.model` (tokenizer) files are only size checked |
+| Oversized upload exhausts disk or memory | Size limit checked against `Content-Length` before reading and again while streaming (413) | Many concurrent uploads under the limit can still fill the disk; quotas come later |
 | The poisoning library is misused to plant harmful behavior | Targets are a fixed refusal string set in config; no harmful payloads exist in the code, configs or data; every poisoned row is listed in a poison manifest (M3) | Code is public and can be modified; the safeguard is scope and transparency, not enforcement |
 
 Everything else in section F of the plan is not yet mitigated.

@@ -11,7 +11,7 @@ A trusted **control plane** (FastAPI, PostgreSQL, Next.js) never loads model wei
 | Component | Location | Status |
 | --- | --- | --- |
 | Shared library: hashing, signing, logging | `packages/common` | Implemented (M0, signing M4) |
-| Control plane API: Model Health Passport | `backend/` | Passport implemented (M4); auth, RBAC, PostgreSQL in M5 |
+| Control plane API: Model Health Passport | `backend/` | Passport (M4); tokens, RBAC, rate limits, upload quarantine (M5a); PostgreSQL in M5b |
 | Sandboxed ML worker | `worker/` | Planned (M5) |
 | ML experiment harness | `packages/ml` | Implemented (M2) |
 | Dashboard | `frontend/` | Planned (M13) |
@@ -45,7 +45,10 @@ The manifest on disk is the source of truth for a run; MLflow is only an index o
 | `passport.chain` | Event records hash-chained to their predecessor and signed with Ed25519; whole-log verification; signed checkpoints |
 | `passport.store` | Append-only event table; database triggers reject UPDATE and DELETE |
 | `passport.service` | Register versions from digest manifests, append events, verify, checkpoint, compare versions |
-| `api`, `cli` | FastAPI routes; `trojantrace-passport keygen`, `hash`, `serve` (loopback only) |
+| `security.accounts` | Users with a role (`viewer`, `analyst`, `admin`) and revocable API tokens; only the SHA-256 of a token is stored |
+| `security.ratelimit` | In-process token bucket per token, or per client address before authentication |
+| `security.uploads` | Streams uploads with a size limit, refuses pickle and zip content, validates safetensors headers, stores accepted files read-only under their SHA-256 |
+| `api`, `cli` | FastAPI routes behind bearer auth (401), permission checks (403) and rate limits (429); `trojantrace-passport keygen`, `hash`, `user`, `serve` (loopback only) |
 
 All Passport state is derived from the event log, so everything the API returns is covered by the chain. The control plane receives digest manifests and never opens model files; `tests/unit/backend/test_no_ml_imports.py` fails if it imports torch or other ML libraries.
 
