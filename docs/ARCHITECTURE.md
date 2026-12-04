@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design only, except `packages/common` and `packages/ml`. Section G of the [Phase 0 plan](PHASE0_PLAN.md) is the source of truth until components are built; this file is updated as each one lands.
+Status: design only, except `packages/common`, `packages/ml` and the Passport part of `backend/`. Section G of the [Phase 0 plan](PHASE0_PLAN.md) is the source of truth until components are built; this file is updated as each one lands.
 
 ## Core rule
 
@@ -10,8 +10,8 @@ A trusted **control plane** (FastAPI, PostgreSQL, Next.js) never loads model wei
 
 | Component | Location | Status |
 | --- | --- | --- |
-| Shared library: hashing, logging | `packages/common` | Implemented (M0) |
-| Control plane API | `backend/` | Planned (M4, M5) |
+| Shared library: hashing, signing, logging | `packages/common` | Implemented (M0, signing M4) |
+| Control plane API: Model Health Passport | `backend/` | Passport implemented (M4); auth, RBAC, PostgreSQL in M5 |
 | Sandboxed ML worker | `worker/` | Planned (M5) |
 | ML experiment harness | `packages/ml` | Implemented (M2) |
 | Dashboard | `frontend/` | Planned (M13) |
@@ -37,6 +37,17 @@ Each component is a separate workspace member with its own dependencies. This le
 | `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` |
 
 The manifest on disk is the source of truth for a run; MLflow is only an index over manifests.
+
+## Model Health Passport (`backend/`)
+
+| Module | Role |
+| --- | --- |
+| `passport.chain` | Event records hash-chained to their predecessor and signed with Ed25519; whole-log verification; signed checkpoints |
+| `passport.store` | Append-only event table; database triggers reject UPDATE and DELETE |
+| `passport.service` | Register versions from digest manifests, append events, verify, checkpoint, compare versions |
+| `api`, `cli` | FastAPI routes; `trojantrace-passport keygen`, `hash`, `serve` (loopback only) |
+
+All Passport state is derived from the event log, so everything the API returns is covered by the chain. The control plane receives digest manifests and never opens model files; `tests/unit/backend/test_no_ml_imports.py` fails if it imports torch or other ML libraries.
 
 ## Integrity vs. behavior
 

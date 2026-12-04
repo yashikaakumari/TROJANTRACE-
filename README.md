@@ -18,7 +18,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Literature review (52 works, revised hypotheses) | Done | M1 |
 | Experiment harness (configs, seeds, run manifests, MLflow) | Done, tested | M2 |
 | Controlled backdoor experiments | Code done, tested; reportable runs in progress | M3 |
-| Model Health Passport | Not started | M4 |
+| Model Health Passport backend (hash-chained, signed event log; API) | Done, tested; tamper suite passes | M4 |
 | Secure platform core (auth, RBAC, sandboxed workers) | Not started | M5 |
 | Dataset poisoning forensics | Not started | M6 |
 | Security classifier | Not started | M7 |
@@ -34,7 +34,8 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 ## Repository layout (current)
 
 ```
-packages/common/   shared library: hashing, structured logging (no ML dependencies)
+backend/           control plane: Model Health Passport API (never imports torch)
+packages/common/   shared library: hashing, signing, structured logging (no ML dependencies)
 packages/ml/       experiment harness: configs, seeding, safe fetch, LoRA training, run manifests,
                    planted backdoors (benign targets), backdoor probes, results tables
 configs/           experiment configs (YAML)
@@ -44,7 +45,7 @@ research/          literature review and paper database
 .github/workflows/ CI
 ```
 
-Planned top-level folders (`backend/`, `worker/`, `frontend/`) are created in the milestone that first puts real code in them, so the tree never contains empty placeholders.
+Planned top-level folders (`worker/`, `frontend/`) are created in the milestone that first puts real code in them, so the tree never contains empty placeholders.
 
 ## Development
 
@@ -67,6 +68,18 @@ uv run trojantrace-run compare artifacts/runs/<name>/<run A>/manifest.json artif
 ```
 
 Outputs go to `artifacts/` (git ignored). See [the M2 notes](docs/milestones/M2-experiment-harness.md).
+
+Run the Model Health Passport locally (no authentication yet, so it only binds to loopback):
+
+```bash
+uv run trojantrace-passport keygen --out passport.key
+uv run trojantrace-passport hash path/to/model --name my-model --version 1.0 --source local > manifest.json
+uv run trojantrace-passport serve --db artifacts/passport/passport.db --key passport.key
+curl -X POST localhost:8000/models -H 'content-type: application/json' -d @manifest.json
+curl localhost:8000/verify
+```
+
+See [the M4 notes](docs/milestones/M4-health-passport.md).
 
 ## Hardware assumption
 
