@@ -170,6 +170,39 @@ def hash_artifact(path: Path, *, chunk_size: int = DEFAULT_CHUNK_SIZE) -> str:
     return sha256_file(path, chunk_size=chunk_size)
 
 
+def digest_from_entries(entries: Collection[FileEntry]) -> DirectoryDigest:
+    """Rebuild a :class:`DirectoryDigest` from a file list without touching disk.
+
+    Used by services that receive a manifest computed elsewhere: the digest
+    is recomputed from the entries, so a manifest whose claimed digest does
+    not match its own file list can be rejected.
+
+    Raises:
+        InvalidDigestError: an entry has a malformed SHA-256.
+        ValueError: a path is empty, absolute, contains ``..`` or a
+            backslash, appears twice, or a size is negative.
+    """
+    seen: set[str] = set()
+    for entry in entries:
+        if not _SHA256_HEX.fullmatch(entry.sha256):
+            raise InvalidDigestError(f"not a lowercase SHA-256 hex digest: {entry.sha256!r}")
+        parts = entry.path.split("/")
+        if (
+            not entry.path
+            or entry.path.startswith("/")
+            or "\\" in entry.path
+            or any(part in ("", ".", "..") for part in parts)
+        ):
+            raise ValueError(f"invalid manifest path: {entry.path!r}")
+        if entry.path in seen:
+            raise ValueError(f"duplicate manifest path: {entry.path!r}")
+        if entry.size < 0:
+            raise ValueError(f"negative size for {entry.path!r}")
+        seen.add(entry.path)
+    files = tuple(sorted(entries, key=lambda e: e.path))
+    return DirectoryDigest(sha256=sha256_bytes(_canonical_manifest(files).encode()), files=files)
+
+
 def verify_digest(actual: str, expected: str) -> bool:
     """Compare two SHA-256 hex digests in constant time.
 

@@ -18,8 +18,10 @@ from hypothesis import strategies as st
 
 from trojantrace_common.hashing import (
     ArtifactNotFoundError,
+    FileEntry,
     InvalidDigestError,
     UnsafeArtifactError,
+    digest_from_entries,
     hash_artifact,
     hash_directory,
     sha256_bytes,
@@ -209,3 +211,34 @@ class TestHashDirectoryExclusions:
         _write(tmp_path / "sub" / ".cache" / "f", b"x")
         digest = hash_directory(tmp_path, exclude_dirs=(".cache",))
         assert [f.path for f in digest.files] == ["sub/.cache/f"]
+
+
+class TestDigestFromEntries:
+    def test_matches_hash_directory(self, tmp_path: Path) -> None:
+        (tmp_path / "sub").mkdir()
+        (tmp_path / "a.txt").write_bytes(b"alpha")
+        (tmp_path / "sub" / "b.bin").write_bytes(b"beta")
+        on_disk = hash_directory(tmp_path)
+        rebuilt = digest_from_entries(list(reversed(on_disk.files)))
+        assert rebuilt == on_disk
+
+    def test_any_entry_change_changes_digest(self) -> None:
+        entry = FileEntry(path="w.safetensors", sha256="a" * 64, size=10)
+        base = digest_from_entries([entry]).sha256
+        assert digest_from_entries([FileEntry("w.safetensors", "b" * 64, 10)]).sha256 != base
+        assert digest_from_entries([FileEntry("w.safetensors", "a" * 64, 11)]).sha256 != base
+        assert digest_from_entries([FileEntry("x.safetensors", "a" * 64, 10)]).sha256 != base
+
+    @pytest.mark.parametrize("path", ["", "/abs", "../up", "a/../b", "a//b", "./a", "a\\b", "a/"])
+    def test_rejects_unsafe_paths(self, path: str) -> None:
+        with pytest.raises(ValueError, match="invalid manifest path"):
+            digest_from_entries([FileEntry(path=path, sha256="a" * 64, size=1)])
+
+    def test_rejects_duplicates_bad_digest_and_negative_size(self) -> None:
+        entry = FileEntry(path="a", sha256="a" * 64, size=1)
+        with pytest.raises(ValueError, match="duplicate"):
+            digest_from_entries([entry, entry])
+        with pytest.raises(InvalidDigestError):
+            digest_from_entries([FileEntry(path="a", sha256="A" * 64, size=1)])
+        with pytest.raises(ValueError, match="negative"):
+            digest_from_entries([FileEntry(path="a", sha256="a" * 64, size=-1)])
