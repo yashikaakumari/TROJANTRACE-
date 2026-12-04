@@ -21,7 +21,7 @@ repos:
         pass_filenames: false
       - id: bandit
         name: bandit
-        entry: uv run bandit -c pyproject.toml -r packages backend
+        entry: uv run bandit -c pyproject.toml -r packages backend worker
         language: system
         types: [python]
         pass_filenames: false

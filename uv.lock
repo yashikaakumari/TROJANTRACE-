@@ -13,6 +13,7 @@ members = [
     "trojantrace-backend",
     "trojantrace-common",
     "trojantrace-ml",
+    "trojantrace-worker",
     "trojantrace-x",
 ]
 
@@ -2356,6 +2357,21 @@ requires-dist = [
 ]
 
 [[package]]
+name = "trojantrace-worker"
+version = "0.0.0"
+source = { editable = "worker" }
+dependencies = [
+    { name = "httpx" },
+    { name = "trojantrace-common" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = "==0.28.1" },
+    { name = "trojantrace-common", editable = "packages/common" },
+]
+
+[[package]]
 name = "trojantrace-x"
 version = "0.0.0"
 source = { virtual = "." }
@@ -2363,6 +2379,7 @@ dependencies = [
     { name = "trojantrace-backend" },
     { name = "trojantrace-common" },
     { name = "trojantrace-ml" },
+    { name = "trojantrace-worker" },
 ]
 
 [package.dev-dependencies]
@@ -2384,6 +2401,7 @@ requires-dist = [
     { name = "trojantrace-backend", editable = "backend" },
     { name = "trojantrace-common", editable = "packages/common" },
     { name = "trojantrace-ml", editable = "packages/ml" },
+    { name = "trojantrace-worker", editable = "worker" },
 ]
 
 [package.metadata.requires-dev]

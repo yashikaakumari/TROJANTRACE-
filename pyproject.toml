@@ -5,7 +5,7 @@ description = "AI model backdoor detection, forensics, recovery and continuous t
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["trojantrace-backend", "trojantrace-common", "trojantrace-ml"]
+dependencies = ["trojantrace-backend", "trojantrace-common", "trojantrace-ml", "trojantrace-worker"]
 
 # The repository root is a uv workspace. Each component (common, backend,
 # worker, ml) becomes its own member so the API never pulls in torch.
@@ -13,12 +13,13 @@ dependencies = ["trojantrace-backend", "trojantrace-common", "trojantrace-ml"]
 package = false
 
 [tool.uv.workspace]
-members = ["backend", "packages/common", "packages/ml"]
+members = ["backend", "packages/common", "packages/ml", "worker"]
 
 [tool.uv.sources]
 trojantrace-backend = { workspace = true }
 trojantrace-common = { workspace = true }
 trojantrace-ml = { workspace = true }
+trojantrace-worker = { workspace = true }
 # CPU wheels keep the install small and identical on laptops, CI and cloud.
 # GPU users override this index locally (see docs/milestones/M2-experiment-harness.md).
 torch = { index = "pytorch-cpu" }
@@ -45,7 +46,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["backend/src", "packages/common/src", "packages/ml/src", "tests"]
+src = ["backend/src", "packages/common/src", "packages/ml/src", "worker/src", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -59,7 +60,7 @@ select = [
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["backend/src", "packages/common/src", "packages/ml/src", "tests"]
+files = ["backend/src", "packages/common/src", "packages/ml/src", "worker/src", "tests"]
 
 [tool.pytest.ini_options]
 minversion = "9.0"
@@ -70,7 +71,7 @@ xfail_strict = true
 
 [tool.coverage.run]
 branch = true
-source = ["trojantrace_backend", "trojantrace_common", "trojantrace_ml"]
+source = ["trojantrace_backend", "trojantrace_common", "trojantrace_ml", "trojantrace_worker"]
 
 [tool.coverage.report]
 fail_under = 90
