@@ -133,3 +133,18 @@ def test_concurrent_appends_keep_the_chain(service: PassportService) -> None:
     report = service.verify()
     assert report.valid
     assert report.length + len(errors) == 5
+
+
+def test_migrations_on_postgres(engine: Engine) -> None:
+    from alembic.autogenerate import compare_metadata
+    from alembic.runtime.migration import MigrationContext
+
+    from trojantrace_backend.schema import current_revision, target_metadata, upgrade
+
+    upgrade(engine)
+    assert current_revision(engine) == "0001"
+    with engine.connect() as connection:
+        diff = compare_metadata(MigrationContext.configure(connection), target_metadata())
+    assert diff == []
+    with pytest.raises(DatabaseError, match="append-only"), engine.begin() as connection:
+        connection.execute(text("TRUNCATE passport_events"))
