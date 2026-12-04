@@ -58,6 +58,26 @@ An in-process token bucket per caller. It protects a single server process; a sh
 
 Accepted files are stored under their SHA-256 in a quarantine directory, read-only, and are never opened again by the control plane.
 
+### M5b: jobs and the sandboxed worker
+
+Untrusted files are only ever opened inside a throwaway container. The pieces:
+
+| Piece | Where it runs | Trusted? | Job |
+| --- | --- | --- | --- |
+| Job queue | Control plane database | Yes | Jobs move `queued` to `running` to `succeeded` or `failed`. A claim takes a time-limited lease; an expired lease puts the job back in the queue until its attempts run out |
+| Supervisor | Worker host | Yes | Claims a job over the API with a `worker` token, fetches the input from quarantine, starts the sandbox, reads its output, signs a result bundle and posts it back |
+| Sandbox | Container started per job | No | Opens the untrusted file and writes `result.json`. It has no network, no credentials and no signing key |
+
+The sandbox runs with `--network none`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, a non-root user, memory, CPU and process limits, a small `tmpfs` for scratch, the input mounted read-only and one writable output directory. A hard timeout kills it.
+
+**Who signs.** The supervisor signs, not the sandbox: a key inside the sandbox would sit next to the hostile file. A bundle names the job, the input digest, the job kind, the output and the worker's key ID, signed with Ed25519 over canonical JSON. The control plane accepts a bundle only from a worker key it trusts, for a job leased to that worker. So a signature shows which worker reported a result, and that nothing changed it afterwards. It does not show that the sandbox's output is correct: a malicious file can still lie about itself inside the sandbox.
+
+**Roles.** A fourth role, `worker`, may only claim jobs and post results. Analysts submit jobs for files already in quarantine.
+
+**Database.** PostgreSQL gets the same append-only rule as SQLite, through a trigger function, and the schema moves to Alembic migrations. Both run in CI against a PostgreSQL service container.
+
+**Exit test.** CI builds the image and runs a containment test: a pickle whose payload tries to open a network connection, write to the root filesystem and the input mount, and read the host environment is loaded *on purpose* inside the sandbox. The test passes only if each attempt fails and the output directory holds nothing but the expected report.
+
 ## Alternatives considered
 
 | Option | Why not chosen |
