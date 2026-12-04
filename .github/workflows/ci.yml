@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.11.32"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  python:
+    name: Lint, type check, test, security scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install uv
+        run: python -m pip install "uv==${UV_VERSION}"
+
+      - name: Install dependencies from lockfile
+        run: uv sync --locked --all-packages
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Mypy (strict)
+        run: uv run mypy
+
+      - name: Pytest with coverage
+        run: uv run pytest --cov --cov-report=term-missing
+
+      - name: Bandit
+        run: uv run bandit -c pyproject.toml -r packages
+
+      - name: Dependency vulnerability audit
+        run: |
+          uv export --locked --all-packages --no-emit-workspace --no-hashes --format requirements-txt > /tmp/requirements.txt
+          uv run pip-audit --strict --requirement /tmp/requirements.txt

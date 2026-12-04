@@ -1,0 +1,67 @@
+[project]
+name = "trojantrace-x"
+version = "0.0.0"
+description = "AI model backdoor detection, forensics, recovery and continuous trust platform (research project)."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["trojantrace-common"]
+
+# The repository root is a uv workspace. Each component (common, backend,
+# worker, ml) becomes its own member so the API never pulls in torch.
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/common"]
+
+[tool.uv.sources]
+trojantrace-common = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "bandit[toml]==1.9.4",
+    "hypothesis==6.170.16",
+    "mypy==2.4.1",
+    "pip-audit==2.10.1",
+    "pre-commit==4.7.0",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["packages/common/src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "B", "UP", "S", "N", "SIM", "RUF", "PT", "C4", "ANN", "BLE", "PTH", "LOG", "G",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "ANN401"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+files = ["packages/common/src", "tests"]
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+
+[tool.coverage.run]
+branch = true
+source = ["trojantrace_common"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]

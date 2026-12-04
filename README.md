@@ -1,1 +1,73 @@
-# TROJANTRACE-
+# TrojanTrace X
+
+AI model integrity, backdoor investigation, detection and recovery platform. This is a research project built milestone by milestone.
+
+> **Status: Milestone 0 (foundation).** Only the shared hashing and logging library exists. There is no API, no dashboard, no trained model and no detection result yet. Nothing in this repository should be read as a security guarantee.
+
+## What it will do
+
+TrojanTrace X aims to help teams answer, with evidence, whether an AI model was compromised during training, fine-tuning, dataset preparation, distribution or later updates: what suspicious behavior exists, where it may have come from, whether a repair removes it, and whether it returns after an update. The full plan, including what is out of scope and what is research-grade only, is in [docs/PHASE0_PLAN.md](docs/PHASE0_PLAN.md).
+
+## Implementation status
+
+| Area | Status | Milestone |
+| --- | --- | --- |
+| Repository tooling, CI, lint, types, tests | Done | M0 |
+| Content hashing (`trojantrace_common.hashing`) | Done, tested | M0 |
+| Structured logging (`trojantrace_common.structured_logging`) | Done, tested | M0 |
+| Literature review | Not started | M1 |
+| Experiment harness (configs, seeds, DVC, MLflow) | Not started | M2 |
+| Controlled backdoor experiments | Not started | M3 |
+| Model Health Passport | Not started | M4 |
+| Secure platform core (auth, RBAC, sandboxed workers) | Not started | M5 |
+| Dataset poisoning forensics | Not started | M6 |
+| Security classifier | Not started | M7 |
+| Behavioral forensics | Not started | M8 |
+| Trigger discovery lab | Not started | M9 |
+| Multi-signal detection (H1) | Not started | M10 |
+| Model repair (H2) | Not started | M11 |
+| Continuous monitoring (H3) | Not started | M12 |
+| Dashboard | Not started | M13 |
+| Deployment hardening | Not started | M14 |
+| Technical report and demo | Not started | M15 |
+
+## Repository layout (current)
+
+```
+packages/common/   shared library: hashing, structured logging (no ML dependencies)
+tests/unit/        unit tests
+docs/              plan, architecture, threat model, security policy, milestone notes
+.github/workflows/ CI
+```
+
+Planned top-level folders (`backend/`, `worker/`, `ml/`, `frontend/`, `configs/`, `experiments/`) are created in the milestone that first puts real code in them, so the tree never contains empty placeholders.
+
+## Development
+
+Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync --all-packages          # create .venv from uv.lock
+uv run pytest --cov             # tests with coverage (gate: 90%)
+uv run ruff check . && uv run ruff format --check .
+uv run mypy                     # strict type checking
+uv run bandit -c pyproject.toml -r packages
+uv run pre-commit install       # optional local hooks
+```
+
+## Hardware assumption
+
+Milestones 0 to 2 run on any laptop CPU. From Milestone 3 onwards, LoRA experiments on sub-1B models assume one NVIDIA GPU with about 8 to 12 GB of VRAM, or rented cloud GPU time. These are estimates until measured; see section K of the plan.
+
+## Documentation
+
+- [Phase 0 plan](docs/PHASE0_PLAN.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Threat model](docs/THREAT_MODEL.md)
+- [Security policy](docs/SECURITY.md)
+- [Contributing](docs/CONTRIBUTING.md)
+- [Milestone notes](docs/milestones/)
+
+## License
+
+Code is licensed under [Apache 2.0](LICENSE).

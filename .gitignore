@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+build/
+dist/
+
+# Tool caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Secrets: never commit real environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Model and data artifacts are content-addressed and stored outside git
+artifacts/
+checkpoints/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.gguf
+*.onnx
+*.pkl
+*.pickle
+
+# Experiment tracking and data versioning caches
+mlruns/
+mlartifacts/
+.dvc/cache/
+.dvc/tmp/
+wandb/
+
+# Frontend
+node_modules/
+.next/
+out/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
