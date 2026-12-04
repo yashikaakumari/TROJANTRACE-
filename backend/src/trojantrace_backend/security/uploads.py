@@ -161,7 +161,8 @@ class QuarantineStore:
         self.root = root
         self.max_bytes = max_bytes
         self._incoming = root / ".incoming"
-        self._incoming.mkdir(parents=True, exist_ok=True, mode=0o700)
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self._incoming.mkdir(exist_ok=True, mode=0o700)
 
     def path_of(self, sha256: str) -> Path:
         """Where a stored upload lives."""

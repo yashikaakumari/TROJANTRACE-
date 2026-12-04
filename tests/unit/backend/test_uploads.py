@@ -270,3 +270,8 @@ def test_text_size_limit(store: QuarantineStore, monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr("trojantrace_backend.security.uploads.MAX_TEXT_BYTES", 4)
     with pytest.raises(UploadError, match="limited"):
         receive(store, "a.json", b"[1, 2]")
+
+
+def test_quarantine_directories_are_private(store: QuarantineStore) -> None:
+    assert stat.S_IMODE(store.root.stat().st_mode) == 0o700
+    assert stat.S_IMODE((store.root / ".incoming").stat().st_mode) == 0o700
