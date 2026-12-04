@@ -97,6 +97,6 @@ def test_append_gives_up_after_two_lost_races(tmp_path: Path) -> None:
 
 
 def test_other_dialects_are_refused() -> None:
-    engine = create_mock_engine("postgresql://", lambda *a, **k: None)
-    with pytest.raises(StoreError, match="SQLite only"):
+    engine = create_mock_engine("mysql://", lambda *a, **k: None)
+    with pytest.raises(StoreError, match="SQLite or PostgreSQL"):
         EventStore(cast(Engine, engine))

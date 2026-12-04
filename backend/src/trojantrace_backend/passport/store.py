@@ -4,9 +4,9 @@ Database triggers reject every ``UPDATE`` and ``DELETE`` on the event table.
 That is defense in depth only: anyone with full database access can drop the
 triggers, which is the case the hash chain and checkpoints exist to expose.
 
-M4 supports SQLite. PostgreSQL support (same rules, plus migrations) lands
-with the platform core in M5; until then other dialects are refused rather
-than run without the append-only guard.
+SQLite and PostgreSQL are supported, each with its own triggers (PostgreSQL
+also refuses ``TRUNCATE``). Other dialects are refused rather than run
+without the append-only guard.
 """
 
 from __future__ import annotations
@@ -61,6 +61,43 @@ _SQLITE_TRIGGERS = (
 )
 
 
+_POSTGRES_TRIGGERS = (
+    """
+    CREATE OR REPLACE FUNCTION passport_events_append_only() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+    BEGIN
+        RAISE EXCEPTION 'passport_events is append-only';
+    END
+    $$
+    """,
+    """
+    CREATE OR REPLACE TRIGGER passport_events_no_change
+    BEFORE UPDATE OR DELETE ON passport_events
+    FOR EACH ROW EXECUTE FUNCTION passport_events_append_only()
+    """,
+    """
+    CREATE OR REPLACE TRIGGER passport_events_no_truncate
+    BEFORE TRUNCATE ON passport_events
+    FOR EACH STATEMENT EXECUTE FUNCTION passport_events_append_only()
+    """,
+)
+
+SUPPORTED_DIALECTS = ("sqlite", "postgresql")
+
+
+def append_only_ddl(dialect: str) -> tuple[str, ...]:
+    """Statements that make ``passport_events`` append-only on ``dialect``.
+
+    Raises:
+        StoreError: the dialect has no append-only guard.
+    """
+    if dialect == "sqlite":
+        return _SQLITE_TRIGGERS
+    if dialect == "postgresql":
+        return _POSTGRES_TRIGGERS
+    raise StoreError(f"dialect {dialect!r} is not supported (use SQLite or PostgreSQL)")
+
+
 class StoreError(RuntimeError):
     """The store cannot be used or an append lost a race twice."""
 
@@ -75,19 +112,16 @@ class EventStore:
     """Reads and appends Passport events; never updates or deletes them."""
 
     def __init__(self, engine: Engine) -> None:
-        if engine.dialect.name != "sqlite":
-            raise StoreError(
-                f"dialect {engine.dialect.name!r} is not supported yet (SQLite only until M5)"
-            )
+        append_only_ddl(engine.dialect.name)  # refuses unsupported dialects
         self._engine = engine
-        if engine.url.database not in (None, "", ":memory:"):
+        if engine.dialect.name == "sqlite" and engine.url.database not in (None, "", ":memory:"):
             event.listen(engine, "connect", _enable_wal)
 
     def create_schema(self) -> None:
         """Create the event table and its append-only triggers if missing."""
         metadata.create_all(self._engine)
         with self._engine.begin() as connection:
-            for statement in _SQLITE_TRIGGERS:
+            for statement in append_only_ddl(self._engine.dialect.name):
                 connection.execute(text(statement))
 
     def records(self) -> list[EventRecord]:

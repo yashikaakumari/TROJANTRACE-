@@ -5,7 +5,9 @@ description = "TrojanTrace X control plane: Model Health Passport API. Never imp
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic==1.20.1",
     "fastapi==0.165.0",
+    "psycopg[binary]==3.3.9",
     "pydantic==2.14.4",
     "sqlalchemy==2.1.9",
     "trojantrace-common",

@@ -69,6 +69,7 @@ addopts = ["-ra", "--strict-markers", "--strict-config"]
 markers = [
     "slow: trains a tiny model end to end (seconds on CPU)",
     "container: needs Docker and the sandbox image (CI containment job)",
+    "postgres: needs a PostgreSQL database in TT_POSTGRES_URL (CI postgres job)",
 ]
 xfail_strict = true
 
