@@ -19,7 +19,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Experiment harness (configs, seeds, run manifests, MLflow) | Done, tested | M2 |
 | Controlled backdoor experiments | Code done, tested; reportable runs in progress | M3 |
 | Model Health Passport backend (hash-chained, signed event log; API) | Done, tested; tamper suite passes | M4 |
-| Secure platform core (auth, RBAC, sandboxed workers) | Control plane security done, tested (M5a); worker isolation next (M5b) | M5 |
+| Secure platform core (auth, RBAC, sandboxed workers) | Done, tested; pickle containment proven in CI with real Docker | M5 |
 | Dataset poisoning forensics | Not started | M6 |
 | Security classifier | Not started | M7 |
 | Behavioral forensics | Not started | M8 |
@@ -82,7 +82,23 @@ curl -X PUT localhost:8000/uploads/model.safetensors -H "Authorization: Bearer $
 curl localhost:8000/verify -H "Authorization: Bearer $TOKEN"
 ```
 
-Roles are `viewer` (read), `analyst` (read, register, add events, upload) and `admin` (also checkpoints). Uploads accept `.safetensors`, `.json`, `.txt` and `.model` only, and pickle or zip content is refused whatever the file is called. See [the M4 notes](docs/milestones/M4-health-passport.md) and [the M5 notes](docs/milestones/M5-secure-platform-core.md).
+Roles are `viewer` (read), `analyst` (read, register, add events, upload, submit jobs), `admin` (also checkpoints) and `worker` (only claims and reports jobs). Uploads accept `.safetensors`, `.json`, `.txt` and `.model` only, and pickle or zip content is refused whatever the file is called. For PostgreSQL, set `TT_DATABASE_URL` (for example `postgresql+psycopg://user@host/db`) instead of passing `--db`; `trojantrace-passport migrate` applies the schema.
+
+Untrusted files are only opened inside a throwaway container. On a host with Docker, build the sandbox image and run a worker:
+
+```bash
+docker build -f worker/Dockerfile.sandbox -t trojantrace-sandbox .
+uv run trojantrace-passport user add --db artifacts/passport/passport.db --name worker-a --role worker > artifacts/worker-a.token
+uv run trojantrace-passport keygen --out artifacts/worker-a.key
+uv run trojantrace-passport pubkey --key artifacts/worker-a.key > artifacts/worker-a.pub
+# restart serve with: --worker-key worker-a=artifacts/worker-a.pub
+uv run trojantrace-worker run --api http://127.0.0.1:8000 --name worker-a --token-file artifacts/worker-a.token \
+  --key artifacts/worker-a.key --image trojantrace-sandbox --work-dir artifacts/worker
+curl -X POST localhost:8000/jobs -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"kind": "inspect_safetensors", "input_sha256": "<sha256 from the upload>"}'
+```
+
+See [the M4 notes](docs/milestones/M4-health-passport.md) and [the M5 notes](docs/milestones/M5-secure-platform-core.md).
 
 ## Hardware assumption
 
