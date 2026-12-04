@@ -63,7 +63,17 @@ def test_serve_refuses_public_bind(tmp_path: Path) -> None:
         str(tmp_path / "p.db"),
         "--key",
         str(tmp_path / "k"),
+        "--quarantine",
+        str(tmp_path / "q"),
         "--host",
         ALL_INTERFACES,
     ]
     assert main(args) == 2
+
+
+@pytest.mark.parametrize("flag", ["--max-upload-mb", "--rate-burst", "--rate-per-second"])
+def test_serve_limits_must_be_positive(tmp_path: Path, flag: str) -> None:
+    args = ["serve", "--db", "p.db", "--key", "k", "--quarantine", "q", flag, "0"]
+    with pytest.raises(SystemExit) as exc:
+        main(args)
+    assert exc.value.code == 2

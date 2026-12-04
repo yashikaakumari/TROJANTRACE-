@@ -1,15 +1,17 @@
-"""HTTP API for the Model Health Passport.
+"""HTTP API for the Model Health Passport and the upload quarantine.
 
-There is no authentication until M5, so the CLI refuses to bind to anything
-but a loopback address. Error responses carry only messages written for the
-caller, never stack traces.
+Every route needs a bearer token. A missing or invalid token gets ``401``,
+a role without the route's permission gets ``403``, and a caller over its
+rate limit gets ``429`` with ``Retry-After``. Error responses carry only
+messages written for the caller, never stack traces.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,6 +24,13 @@ from trojantrace_backend.passport.service import (
     PassportService,
     VersionSummary,
     summary_of,
+)
+from trojantrace_backend.security.accounts import AccountStore, Permission, Principal, hash_token
+from trojantrace_backend.security.ratelimit import RateLimiter, retry_after_header
+from trojantrace_backend.security.uploads import (
+    QuarantineStore,
+    UploadError,
+    UploadTooLargeError,
 )
 from trojantrace_common.hashing import FileEntry
 
@@ -127,6 +136,15 @@ class CompareModel(_Strict):
     unchanged: int
 
 
+class UploadModel(_Strict):
+    """A file accepted into quarantine."""
+
+    sha256: str
+    size: int
+    filename: str
+    kind: str
+
+
 def _version(summary: VersionSummary) -> VersionModel:
     return VersionModel(
         name=summary.name,
@@ -163,17 +181,72 @@ def _checkpoint_model(checkpoint: Checkpoint) -> CheckpointModel:
     )
 
 
-def create_app(service: PassportService) -> FastAPI:
-    """Build the API around an already configured service."""
+def _bearer_token(request: Request) -> str | None:
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    token = token.strip()
+    if scheme.lower() != "bearer" or not token:
+        return None
+    return token
+
+
+def create_app(
+    service: PassportService,
+    *,
+    accounts: AccountStore,
+    quarantine: QuarantineStore,
+    limiter: RateLimiter,
+) -> FastAPI:
+    """Build the API around already configured services."""
     app = FastAPI(
         title="TrojanTrace X Model Health Passport",
-        version="0.1.0",
+        version="0.2.0",
         description=(
-            "Tamper-evident history of model versions. Integrity only: a valid "
-            "passport is not evidence that a model is free of backdoors. "
-            "No authentication yet; local development only."
+            "Tamper-evident history of model versions and a quarantine for "
+            "uploaded files. Integrity only: a valid passport is not evidence "
+            "that a model is free of backdoors. Bearer token required."
         ),
     )
+
+    def caller(request: Request) -> Principal:
+        token = _bearer_token(request)
+        principal = accounts.authenticate(token) if token is not None else None
+        if principal is not None and token is not None:
+            key = "token:" + hash_token(token)
+        else:
+            key = "addr:" + (request.client.host if request.client else "unknown")
+        wait = limiter.acquire(key)
+        if wait > 0:
+            raise HTTPException(
+                status_code=429,
+                detail="rate limit exceeded",
+                headers={"Retry-After": retry_after_header(wait)},
+            )
+        if principal is None:
+            raise HTTPException(
+                status_code=401,
+                detail="missing or invalid bearer token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        return principal
+
+    # A default rather than Annotated: with postponed annotations FastAPI
+    # resolves names in module scope, where this closure's ``caller`` is absent.
+    authenticated = Depends(caller)
+
+    def require(permission: Permission) -> Callable[[Principal], Principal]:
+        def check(principal: Principal = authenticated) -> Principal:
+            if not principal.can(permission):
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"role {principal.role.value} lacks permission {permission.value}",
+                )
+            return principal
+
+        return check
+
+    read = [Depends(require(Permission.PASSPORT_READ))]
+    write = [Depends(require(Permission.PASSPORT_WRITE))]
+    sign = [Depends(require(Permission.CHECKPOINT))]
 
     @app.exception_handler(NotFoundError)
     async def _not_found(_: Request, exc: NotFoundError) -> JSONResponse:
@@ -187,7 +260,7 @@ def create_app(service: PassportService) -> FastAPI:
     async def _invalid(_: Request, exc: PassportError) -> JSONResponse:
         return JSONResponse(status_code=400, content={"detail": str(exc)})
 
-    @app.post("/models", status_code=201)
+    @app.post("/models", status_code=201, dependencies=write)
     def register(request: RegisterRequest) -> VersionModel:
         files = [FileEntry(path=f.path, sha256=f.sha256, size=f.size) for f in request.files]
         summary = service.register_version(
@@ -199,22 +272,22 @@ def create_app(service: PassportService) -> FastAPI:
         )
         return _version(summary)
 
-    @app.get("/models/{name}/versions")
+    @app.get("/models/{name}/versions", dependencies=read)
     def versions(name: str) -> list[VersionModel]:
         return [_version(v) for v in service.versions(name)]
 
-    @app.get("/passport/{name}/{version}")
+    @app.get("/passport/{name}/{version}", dependencies=read)
     def passport(name: str, version: str) -> PassportModel:
         registration, events = service.passport(name, version)
         return PassportModel(
             version=_version(summary_of(registration)), events=[_event(e) for e in events]
         )
 
-    @app.post("/passport/{name}/{version}/events", status_code=201)
+    @app.post("/passport/{name}/{version}/events", status_code=201, dependencies=write)
     def add_event(name: str, version: str, request: EventRequest) -> EventModel:
         return _event(service.record_event(name, version, request.event_type, request.payload))
 
-    @app.get("/verify")
+    @app.get("/verify", dependencies=read)
     def verify() -> VerifyModel:
         report = service.verify()
         return VerifyModel(
@@ -225,11 +298,11 @@ def create_app(service: PassportService) -> FastAPI:
             reason=report.reason,
         )
 
-    @app.post("/checkpoints", status_code=201)
+    @app.post("/checkpoints", status_code=201, dependencies=sign)
     def checkpoint() -> CheckpointModel:
         return _checkpoint_model(service.checkpoint())
 
-    @app.post("/checkpoints/verify")
+    @app.post("/checkpoints/verify", dependencies=read)
     def check_checkpoint(request: CheckpointModel) -> CheckpointCheckModel:
         reason = service.check_checkpoint(
             Checkpoint(
@@ -242,7 +315,7 @@ def create_app(service: PassportService) -> FastAPI:
         )
         return CheckpointCheckModel(consistent=reason is None, reason=reason)
 
-    @app.get("/compare/{name}/{version_a}/{version_b}")
+    @app.get("/compare/{name}/{version_a}/{version_b}", dependencies=read)
     def compare(name: str, version_a: str, version_b: str) -> CompareModel:
         diff = service.compare(name, version_a, version_b)
         return CompareModel(
@@ -251,6 +324,27 @@ def create_app(service: PassportService) -> FastAPI:
             removed=diff.removed,
             changed=diff.changed,
             unchanged=diff.unchanged,
+        )
+
+    @app.put(
+        "/uploads/{filename}",
+        status_code=201,
+        dependencies=[Depends(require(Permission.UPLOAD))],
+    )
+    async def upload(filename: str, request: Request) -> UploadModel:
+        declared = request.headers.get("content-length")
+        try:
+            length = int(declared) if declared is not None else None
+        except ValueError:
+            raise HTTPException(status_code=400, detail="invalid Content-Length") from None
+        try:
+            stored = await quarantine.receive(filename, request.stream(), length)
+        except UploadTooLargeError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from None
+        except UploadError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        return UploadModel(
+            sha256=stored.sha256, size=stored.size, filename=stored.filename, kind=stored.kind
         )
 
     return app

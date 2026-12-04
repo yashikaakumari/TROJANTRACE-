@@ -1,7 +1,7 @@
 """``trojantrace-passport``: key generation, manifest hashing and a dev server.
 
-``serve`` binds to loopback addresses only, because the API has no
-authentication until M5.
+``serve`` binds to loopback addresses only until TLS and deployment
+hardening (M14). Every API route needs a bearer token.
 """
 
 from __future__ import annotations
@@ -38,7 +38,25 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--key", type=Path, required=True)
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--quarantine", type=Path, required=True, help="upload directory")
+    serve.add_argument("--max-upload-mb", type=_positive_int, default=2048)
+    serve.add_argument("--rate-burst", type=_positive_int, default=60)
+    serve.add_argument("--rate-per-second", type=_positive_float, default=10.0)
     return parser
+
+
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return value
+
+
+def _positive_float(text: str) -> float:
+    value = float(text)
+    if not value > 0:
+        raise argparse.ArgumentTypeError("must be positive")
+    return value
 
 
 def is_loopback(host: str) -> bool:
@@ -83,18 +101,40 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if not is_loopback(args.host):
-        _log.error("refusing_non_loopback_host", host=args.host, reason="no authentication yet")
+        _log.error("refusing_non_loopback_host", host=args.host, reason="no TLS until M14")
         return 2
-    return _serve(args.db, args.key, args.host, args.port)
+    return _serve(
+        args.db,
+        args.key,
+        args.host,
+        args.port,
+        quarantine=args.quarantine,
+        max_upload_bytes=args.max_upload_mb * 1024 * 1024,
+        rate_burst=args.rate_burst,
+        rate_per_second=args.rate_per_second,
+    )
 
 
-def _serve(db: Path, key_path: Path, host: str, port: int) -> int:  # pragma: no cover
+def _serve(  # pragma: no cover
+    db: Path,
+    key_path: Path,
+    host: str,
+    port: int,
+    *,
+    quarantine: Path,
+    max_upload_bytes: int,
+    rate_burst: int,
+    rate_per_second: float,
+) -> int:
     import uvicorn
     from sqlalchemy import create_engine
 
     from trojantrace_backend.api import create_app
     from trojantrace_backend.passport.service import PassportService
     from trojantrace_backend.passport.store import EventStore
+    from trojantrace_backend.security.accounts import AccountStore
+    from trojantrace_backend.security.ratelimit import RateLimiter
+    from trojantrace_backend.security.uploads import QuarantineStore
     from trojantrace_common.signing import load_signing_key
 
     try:
@@ -103,10 +143,18 @@ def _serve(db: Path, key_path: Path, host: str, port: int) -> int:  # pragma: no
         _log.error("signing_key_invalid", error=str(exc))
         return 1
     db.parent.mkdir(parents=True, exist_ok=True)
-    store = EventStore(create_engine(f"sqlite:///{db}"))
+    engine = create_engine(f"sqlite:///{db}")
+    store = EventStore(engine)
     store.create_schema()
-    _log.warning("no_authentication", detail="local development only; do not expose")
-    uvicorn.run(create_app(PassportService(store, signer)), host=host, port=port)
+    accounts = AccountStore(engine)
+    accounts.create_schema()
+    app = create_app(
+        PassportService(store, signer),
+        accounts=accounts,
+        quarantine=QuarantineStore(quarantine, max_bytes=max_upload_bytes),
+        limiter=RateLimiter(capacity=rate_burst, rate_per_second=rate_per_second),
+    )
+    uvicorn.run(app, host=host, port=port)
     return 0
 
 

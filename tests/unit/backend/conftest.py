@@ -9,6 +9,7 @@ from sqlalchemy import Engine, create_engine
 
 from trojantrace_backend.passport.service import PassportService
 from trojantrace_backend.passport.store import EventStore
+from trojantrace_backend.security.accounts import AccountStore
 from trojantrace_common.hashing import FileEntry, digest_from_entries
 from trojantrace_common.signing import SigningKey
 
@@ -28,6 +29,13 @@ def service(engine: Engine, signer: SigningKey) -> PassportService:
     store = EventStore(engine)
     store.create_schema()
     return PassportService(store, signer)
+
+
+@pytest.fixture
+def accounts(engine: Engine) -> AccountStore:
+    store = AccountStore(engine)
+    store.create_schema()
+    return store
 
 
 def manifest(*files: tuple[str, str, int]) -> tuple[str, list[FileEntry]]:

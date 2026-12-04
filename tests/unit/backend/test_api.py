@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from conftest import manifest
 from fastapi.testclient import TestClient
 
 from trojantrace_backend.api import create_app
 from trojantrace_backend.passport.service import PassportService
+from trojantrace_backend.security.accounts import AccountStore, Role
+from trojantrace_backend.security.ratelimit import RateLimiter
+from trojantrace_backend.security.uploads import QuarantineStore
 from trojantrace_common.hashing import FileEntry
 
 V1 = manifest(("config.json", "a", 10), ("model.safetensors", "b", 1000))
@@ -15,8 +20,15 @@ V2 = manifest(("config.json", "a", 10), ("model.safetensors", "c", 1000))
 
 
 @pytest.fixture
-def client(service: PassportService) -> TestClient:
-    return TestClient(create_app(service))
+def client(service: PassportService, accounts: AccountStore, tmp_path: Path) -> TestClient:
+    app = create_app(
+        service,
+        accounts=accounts,
+        quarantine=QuarantineStore(tmp_path / "quarantine", max_bytes=1024),
+        limiter=RateLimiter(capacity=1000, rate_per_second=1000.0),
+    )
+    token = accounts.create_user("admin", Role.ADMIN)
+    return TestClient(app, headers={"Authorization": f"Bearer {token}"})
 
 
 def _body(version: str, m: tuple[str, list[FileEntry]]) -> dict[str, object]:
