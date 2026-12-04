@@ -1,0 +1,35 @@
+# M2 reproducibility check: one clean LoRA fine-tune of Qwen3-0.6B-Base on a
+# small, seeded subset of databricks-dolly-15k. Sized to finish on a 4-core CPU.
+name: m2-clean-lora-qwen3
+description: Clean LoRA baseline used to prove the experiment harness is reproducible.
+seed: 1234
+model:
+  kind: hub
+  repo_id: Qwen/Qwen3-0.6B-Base
+  revision: da87bfb608c14b7cf20ba1ce41287e8de496c0cd
+  license: apache-2.0
+data:
+  source:
+    kind: hub_jsonl
+    repo_id: databricks/databricks-dolly-15k
+    revision: bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a
+    filename: databricks-dolly-15k.jsonl
+    license: cc-by-sa-3.0
+  max_train_records: 128
+  max_eval_records: 64
+  eval_fraction: 0.1
+  max_seq_len: 192
+  exclude_records_with_context: true
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.0
+  target_modules: [q_proj, v_proj]
+training:
+  epochs: 1
+  batch_size: 4
+  learning_rate: 0.0002
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  num_threads: 4
+  log_every_steps: 4

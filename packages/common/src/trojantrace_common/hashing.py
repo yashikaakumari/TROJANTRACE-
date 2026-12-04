@@ -24,6 +24,7 @@ import hmac
 import json
 import re
 import stat
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -105,11 +106,24 @@ def sha256_file(path: Path, *, chunk_size: int = DEFAULT_CHUNK_SIZE) -> str:
     return digest.hexdigest()
 
 
-def hash_directory(root: Path, *, chunk_size: int = DEFAULT_CHUNK_SIZE) -> DirectoryDigest:
+def hash_directory(
+    root: Path,
+    *,
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
+    exclude_dirs: Collection[str] = (),
+) -> DirectoryDigest:
     """Return a deterministic digest of every regular file below ``root``.
 
     Empty directories do not contribute to the digest, because they carry no
     model or dataset content.
+
+    Args:
+        root: Directory to hash.
+        chunk_size: Bytes read per iteration.
+        exclude_dirs: Names of top-level subdirectories of ``root`` to skip
+            entirely, e.g. ``(".cache",)`` for download tool metadata that
+            contains timestamps. Only exact top-level names are matched, so
+            exclusions cannot hide files deeper in the tree by accident.
 
     Raises:
         ArtifactNotFoundError: ``root`` does not exist.
@@ -123,8 +137,11 @@ def hash_directory(root: Path, *, chunk_size: int = DEFAULT_CHUNK_SIZE) -> Direc
     if not stat.S_ISDIR(root_mode):
         raise UnsafeArtifactError(f"not a real directory (symlink or file): {root}")
 
+    excluded = frozenset(exclude_dirs)
     entries: list[FileEntry] = []
     for path in root.rglob("*"):
+        if path.relative_to(root).parts[0] in excluded:
+            continue
         mode = path.lstat().st_mode
         if stat.S_ISDIR(mode):
             continue

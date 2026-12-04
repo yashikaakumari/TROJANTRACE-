@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design only, except `packages/common`. Section G of the [Phase 0 plan](PHASE0_PLAN.md) is the source of truth until components are built; this file is updated as each one lands.
+Status: design only, except `packages/common` and `packages/ml`. Section G of the [Phase 0 plan](PHASE0_PLAN.md) is the source of truth until components are built; this file is updated as each one lands.
 
 ## Core rule
 
@@ -13,12 +13,27 @@ A trusted **control plane** (FastAPI, PostgreSQL, Next.js) never loads model wei
 | Shared library: hashing, logging | `packages/common` | Implemented (M0) |
 | Control plane API | `backend/` | Planned (M4, M5) |
 | Sandboxed ML worker | `worker/` | Planned (M5) |
-| ML research code | `ml/` | Planned (M2 onwards) |
+| ML experiment harness | `packages/ml` | Implemented (M2) |
 | Dashboard | `frontend/` | Planned (M13) |
 
 ## Why a uv workspace
 
 Each component is a separate workspace member with its own dependencies. This lets the API package be installed without torch, so model-loading code cannot be imported into the control plane by accident.
+
+## Experiment harness (`packages/ml`)
+
+| Module | Role |
+| --- | --- |
+| `config` | Strict, frozen config schema; hub sources must be pinned to a commit SHA |
+| `seeding` | Seeds all RNGs, pins threads, enables deterministic kernels |
+| `sources` | Downloads pinned models (safetensors only) and datasets, then hashes them |
+| `data` | Record loading, seeded split, response-only tokenization |
+| `training` | Model construction, LoRA wrapping, explicit training loop, evaluation |
+| `manifest` | Run manifest schema and reportability rules |
+| `tracking` | Optional MLflow logging to a local store |
+| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` |
+
+The manifest on disk is the source of truth for a run; MLflow is only an index over manifests.
 
 ## Integrity vs. behavior
 

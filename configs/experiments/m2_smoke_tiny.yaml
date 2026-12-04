@@ -1,0 +1,25 @@
+# Harness self-test: tiny randomly initialised model on synthetic arithmetic.
+# Its numbers say nothing about real models; manifests mark it harness_test.
+name: m2-smoke-tiny
+description: Harness self-test with a tiny random model and synthetic data.
+seed: 7
+model:
+  kind: tiny_random
+data:
+  source:
+    kind: synthetic_arithmetic
+    num_records: 200
+  max_train_records: 160
+  max_eval_records: 40
+  eval_fraction: 0.2
+  max_seq_len: 32
+lora:
+  r: 4
+  alpha: 8
+  target_modules: [q_proj, v_proj]
+training:
+  epochs: 2
+  batch_size: 8
+  learning_rate: 0.01
+  num_threads: 1
+  log_every_steps: 10

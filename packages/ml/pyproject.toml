@@ -1,0 +1,25 @@
+[project]
+name = "trojantrace-ml"
+version = "0.0.0"
+description = "Experiment harness and ML research code for TrojanTrace X. Runs only in trusted research or sandboxed worker environments."
+license = "Apache-2.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "trojantrace-common",
+    "huggingface-hub==2.4.0",
+    "mlflow==3.18.0",
+    "numpy==2.5.5",
+    "peft==0.22.0",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.3",
+    "safetensors==0.8.0",
+    "torch==2.15.0",
+    "transformers==5.23.0",
+]
+
+[project.scripts]
+trojantrace-run = "trojantrace_ml.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.14.0"]
+build-backend = "uv_build"

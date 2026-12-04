@@ -2,7 +2,7 @@
 
 AI model integrity, backdoor investigation, detection and recovery platform. This is a research project built milestone by milestone.
 
-> **Status: Milestone 1 (literature review) complete.** Only the shared hashing and logging library and the research review exist. There is no API, no dashboard, no trained model and no detection result yet. Nothing in this repository should be read as a security guarantee.
+> **Status: Milestone 2 (experiment harness) complete.** The shared hashing and logging library, the research review and a reproducible LoRA experiment harness exist. There is no API, no dashboard, no backdoored model and no detection result yet. Nothing in this repository should be read as a security guarantee.
 
 ## What it will do
 
@@ -16,7 +16,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Content hashing (`trojantrace_common.hashing`) | Done, tested | M0 |
 | Structured logging (`trojantrace_common.structured_logging`) | Done, tested | M0 |
 | Literature review (52 works, revised hypotheses) | Done | M1 |
-| Experiment harness (configs, seeds, DVC, MLflow) | Not started | M2 |
+| Experiment harness (configs, seeds, run manifests, MLflow) | Done, tested | M2 |
 | Controlled backdoor experiments | Not started | M3 |
 | Model Health Passport | Not started | M4 |
 | Secure platform core (auth, RBAC, sandboxed workers) | Not started | M5 |
@@ -35,13 +35,15 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 
 ```
 packages/common/   shared library: hashing, structured logging (no ML dependencies)
+packages/ml/       experiment harness: configs, seeding, safe fetch, LoRA training, run manifests
+configs/           experiment configs (YAML)
 tests/unit/        unit tests
 docs/              plan, architecture, threat model, research, security policy, milestone notes
 research/          literature review and paper database
 .github/workflows/ CI
 ```
 
-Planned top-level folders (`backend/`, `worker/`, `ml/`, `frontend/`, `configs/`, `experiments/`) are created in the milestone that first puts real code in them, so the tree never contains empty placeholders.
+Planned top-level folders (`backend/`, `worker/`, `frontend/`) are created in the milestone that first puts real code in them, so the tree never contains empty placeholders.
 
 ## Development
 
@@ -56,9 +58,18 @@ uv run bandit -c pyproject.toml -r packages
 uv run pre-commit install       # optional local hooks
 ```
 
+Run an experiment and check that two runs reproduce each other:
+
+```bash
+uv run trojantrace-run run --config configs/experiments/m2_smoke_tiny.yaml
+uv run trojantrace-run compare artifacts/runs/<name>/<run A>/manifest.json artifacts/runs/<name>/<run B>/manifest.json
+```
+
+Outputs go to `artifacts/` (git ignored). See [the M2 notes](docs/milestones/M2-experiment-harness.md).
+
 ## Hardware assumption
 
-Milestones 0 to 2 run on any laptop CPU. From Milestone 3 onwards, LoRA experiments on sub-1B models assume one NVIDIA GPU with about 8 to 12 GB of VRAM, or rented cloud GPU time. These are estimates until measured; see section K of the plan.
+Milestones 0 to 2 run on any laptop CPU; the M2 Qwen3-0.6B baseline is sized for a 4 core CPU with 16 GB of RAM. From Milestone 3 onwards, LoRA experiments on sub-1B models assume one NVIDIA GPU with about 8 to 12 GB of VRAM, or rented cloud GPU time. These are estimates until measured; see section K of the plan.
 
 ## Documentation
 

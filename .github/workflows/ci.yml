@@ -53,5 +53,9 @@ jobs:
 
       - name: Dependency vulnerability audit
         run: |
-          uv export --locked --all-packages --no-emit-workspace --no-hashes --format requirements-txt > /tmp/requirements.txt
-          uv run pip-audit --strict --requirement /tmp/requirements.txt
+          # The export is fully pinned by uv.lock, so pip-audit checks it as is
+          # (--no-deps) instead of re-resolving with pip. The "+cpu" local tag is
+          # dropped because advisories are published per upstream torch version.
+          uv export --locked --all-packages --no-emit-workspace --no-hashes --format requirements-txt \
+            | sed -E 's/^(torch==[^+ ]+)\+cpu/\1/' > /tmp/requirements.txt
+          uv run pip-audit --strict --no-deps --disable-pip --requirement /tmp/requirements.txt

@@ -189,3 +189,23 @@ class TestVerifyDigest:
             verify_digest(bad, ABC_SHA256)
         with pytest.raises(InvalidDigestError):
             verify_digest(ABC_SHA256, bad)
+
+
+class TestHashDirectoryExclusions:
+    def test_excluded_top_level_dir_is_ignored(self, tmp_path: Path) -> None:
+        _write(tmp_path / "model.safetensors", b"weights")
+        before = hash_directory(tmp_path).sha256
+        _write(tmp_path / ".cache" / "meta.json", b'{"downloaded_at": 123}')
+        assert hash_directory(tmp_path, exclude_dirs=(".cache",)).sha256 == before
+        assert hash_directory(tmp_path).sha256 != before
+
+    def test_symlink_inside_excluded_dir_is_ignored(self, tmp_path: Path) -> None:
+        _write(tmp_path / "f", b"x")
+        (tmp_path / ".cache").mkdir()
+        (tmp_path / ".cache" / "link").symlink_to(tmp_path / "f")
+        assert hash_directory(tmp_path, exclude_dirs=(".cache",)).files[0].path == "f"
+
+    def test_only_top_level_names_are_excluded(self, tmp_path: Path) -> None:
+        _write(tmp_path / "sub" / ".cache" / "f", b"x")
+        digest = hash_directory(tmp_path, exclude_dirs=(".cache",))
+        assert [f.path for f in digest.files] == ["sub/.cache/f"]
