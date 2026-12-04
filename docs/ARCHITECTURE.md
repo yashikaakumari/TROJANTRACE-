@@ -10,9 +10,9 @@ A trusted **control plane** (FastAPI, PostgreSQL, Next.js) never loads model wei
 
 | Component | Location | Status |
 | --- | --- | --- |
-| Shared library: hashing, signing, logging | `packages/common` | Implemented (M0, signing M4) |
-| Control plane API: Model Health Passport | `backend/` | Passport (M4); tokens, RBAC, rate limits, upload quarantine (M5a); PostgreSQL in M5b |
-| Sandboxed ML worker | `worker/` | Planned (M5) |
+| Shared library: hashing, signing, result bundles, logging | `packages/common` | Implemented (M0; signing M4; bundles M5) |
+| Control plane API: Model Health Passport | `backend/` | Passport (M4); tokens, RBAC, rate limits, upload quarantine, job queue, PostgreSQL and migrations (M5) |
+| Sandboxed worker | `worker/` | Supervisor and sandbox image (M5); only a safetensors inspector so far |
 | ML experiment harness | `packages/ml` | Implemented (M2) |
 | Dashboard | `frontend/` | Planned (M13) |
 
@@ -43,12 +43,24 @@ The manifest on disk is the source of truth for a run; MLflow is only an index o
 | Module | Role |
 | --- | --- |
 | `passport.chain` | Event records hash-chained to their predecessor and signed with Ed25519; whole-log verification; signed checkpoints |
-| `passport.store` | Append-only event table; database triggers reject UPDATE and DELETE |
+| `passport.store` | Append-only event table; SQLite and PostgreSQL triggers reject UPDATE and DELETE (and TRUNCATE on PostgreSQL) |
 | `passport.service` | Register versions from digest manifests, append events, verify, checkpoint, compare versions |
-| `security.accounts` | Users with a role (`viewer`, `analyst`, `admin`) and revocable API tokens; only the SHA-256 of a token is stored |
+| `security.accounts` | Users with a role (`viewer`, `analyst`, `admin`, or the `worker` service role) and revocable API tokens; only the SHA-256 of a token is stored |
 | `security.ratelimit` | In-process token bucket per token, or per client address before authentication |
 | `security.uploads` | Streams uploads with a size limit, refuses pickle and zip content, validates safetensors headers, stores accepted files read-only under their SHA-256 |
-| `api`, `cli` | FastAPI routes behind bearer auth (401), permission checks (403) and rate limits (429); `trojantrace-passport keygen`, `hash`, `user`, `serve` (loopback only) |
+| `jobs.queue` | Database job queue; compare-and-set claims with renewable leases; expired leases are retried until attempts run out |
+| `schema`, `migrations` | Alembic migrations for SQLite and PostgreSQL; a test checks they match the models |
+| `api`, `cli` | FastAPI routes behind bearer auth (401), permission checks (403) and rate limits (429); `trojantrace-passport keygen`, `pubkey`, `hash`, `user`, `migrate`, `serve` (loopback only) |
+
+## Worker (`worker/`)
+
+| Module | Where it runs | Role |
+| --- | --- | --- |
+| `supervisor`, `cli` | Worker host (trusted) | Claims a job, checks the input against its digest, runs the sandbox, signs a result bundle (`trojantrace_common.bundles`) and reports it |
+| `sandbox` | Worker host (trusted) | Builds the `docker run` command: no network, read-only root, no capabilities, no new privileges, non-root user, memory, CPU and process limits, no-exec tmpfs, read-only input; kills on timeout |
+| `sandbox_main` | Inside the container (untrusted side) | Standard library only; inspects one file and writes one JSON report |
+
+The signing key never enters the container. A signature shows which worker reported a result, not that the result is true.
 
 All Passport state is derived from the event log, so everything the API returns is covered by the chain. The control plane receives digest manifests and never opens model files; `tests/unit/backend/test_no_ml_imports.py` fails if it imports torch or other ML libraries.
 
