@@ -291,17 +291,26 @@ class JobQueue:
         )
         return self.get(job_id)
 
-    def fail(self, job_id: str, worker: str, error: str) -> Job:
-        """Mark a job the worker holds as failed.
+    def fail(
+        self,
+        job_id: str,
+        worker: str,
+        error: str,
+        result: Mapping[str, Any] | None = None,
+    ) -> Job:
+        """Mark a job the worker holds as failed, optionally keeping a report.
 
         Raises:
+            JobError: the report is too large or not JSON.
             LeaseError: the worker does not hold a valid lease on the job.
         """
+        result_json = None if result is None else _json_object(result, MAX_RESULT_BYTES, "result")
         self._finish_or_renew(
             job_id,
             worker,
             status=FAILED,
             error=error[:MAX_ERROR_CHARS],
+            result_json=result_json,
             finished_at=self._now(),
             lease_expires_at=None,
         )

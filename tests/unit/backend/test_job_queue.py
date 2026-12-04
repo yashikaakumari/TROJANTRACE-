@@ -188,3 +188,10 @@ def test_concurrent_claims_never_share_a_job(engine: Engine) -> None:
     for thread in threads:
         thread.join()
     assert sorted(claimed) == sorted(submitted)
+
+
+def test_fail_can_keep_a_report(queue: JobQueue) -> None:
+    job = queue.submit("inspect_safetensors", DIGEST, {}, "alice")
+    queue.claim("worker-1", lease_seconds=60)
+    failed = queue.fail(job.id, "worker-1", "sandbox exited 137", {"exit_code": 137})
+    assert failed.result == {"exit_code": 137}
