@@ -136,7 +136,7 @@ class PassportService:
             "files": [{"path": f.path, "sha256": f.sha256, "size": f.size} for f in rebuilt.files],
         }
         record = self._append(REGISTERED, subject_of(name, version), payload)
-        return _summary(record)
+        return summary_of(record)
 
     def record_event(
         self, name: str, version: str, event_type: str, payload: Mapping[str, Any]
@@ -160,7 +160,7 @@ class PassportService:
             NotFoundError: no version of ``name`` is registered.
         """
         found = [
-            _summary(r)
+            summary_of(r)
             for r in self._store.records()
             if r.event_type == REGISTERED and r.payload["name"] == name
         ]
@@ -244,7 +244,8 @@ def _check_name_version(name: str, version: str) -> None:
         raise PassportError("version must be letters, digits, '.', '_', '+' or '-' (max 64)")
 
 
-def _summary(record: EventRecord) -> VersionSummary:
+def summary_of(record: EventRecord) -> VersionSummary:
+    """The listing view of a registration record."""
     payload = record.payload
     return VersionSummary(
         name=payload["name"],
