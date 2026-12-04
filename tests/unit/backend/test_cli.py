@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine
 
-from trojantrace_backend.cli import is_loopback, main
+from trojantrace_backend.cli import is_loopback, load_worker_keys, main
 from trojantrace_backend.security.accounts import AccountStore, Role
 from trojantrace_common.hashing import FileEntry, digest_from_entries
-from trojantrace_common.signing import load_signing_key
+from trojantrace_common.signing import SigningKey, load_signing_key
 
 ALL_INTERFACES = "0.0.0.0"  # noqa: S104  (asserting that binding here is refused)
 
@@ -115,3 +115,33 @@ def test_user_lifecycle(
 def test_user_add_rejects_unknown_role(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         main(["user", "add", "--db", str(tmp_path / "p.db"), "--name", "bob", "--role", "root"])
+
+
+def test_pubkey_and_worker_keys(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    key_path = tmp_path / "worker.key"
+    assert main(["keygen", "--out", str(key_path)]) == 0
+    capsys.readouterr()
+    assert main(["pubkey", "--key", str(key_path)]) == 0
+    pem = capsys.readouterr().out
+    (tmp_path / "worker.pub").write_text(pem)
+    keys = load_worker_keys([f"worker-a={tmp_path / 'worker.pub'}"])
+    assert keys["worker-a"].key_id == load_signing_key(key_path).verify_key.key_id
+    assert main(["pubkey", "--key", str(tmp_path / "missing.key")]) == 1
+
+
+@pytest.mark.parametrize("spec", ["worker-a", "=x", "worker-a="])
+def test_worker_key_spec_must_be_name_equals_path(spec: str) -> None:
+    with pytest.raises(ValueError, match="NAME=PATH"):
+        load_worker_keys([spec])
+
+
+def test_worker_key_names_must_be_unique(tmp_path: Path) -> None:
+    pub = tmp_path / "w.pub"
+    pub.write_bytes(SigningKey.generate().verify_key.to_pem())
+    with pytest.raises(ValueError, match="twice"):
+        load_worker_keys([f"w={pub}", f"w={pub}"])
+
+
+def test_serve_refuses_bad_worker_key(tmp_path: Path) -> None:
+    args = ["serve", "--db", "p.db", "--key", "k", "--quarantine", "q"]
+    assert main([*args, "--worker-key", f"w={tmp_path / 'missing.pub'}"]) == 1

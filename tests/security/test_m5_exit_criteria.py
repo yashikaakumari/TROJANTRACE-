@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
 from trojantrace_backend.api import create_app
+from trojantrace_backend.jobs.queue import JobQueue
 from trojantrace_backend.passport.service import PassportService
 from trojantrace_backend.passport.store import EventStore
 from trojantrace_backend.security.accounts import AccountStore, Role
@@ -68,11 +69,15 @@ def setup(tmp_path: Path, quarantine: QuarantineStore) -> tuple[TestClient, dict
     events.create_schema()
     accounts = AccountStore(engine)
     accounts.create_schema()
+    jobs = JobQueue(engine)
+    jobs.create_schema()
     app = create_app(
         PassportService(events, SigningKey.generate()),
         accounts=accounts,
         quarantine=quarantine,
         limiter=RateLimiter(capacity=1000, rate_per_second=1000.0),
+        jobs=jobs,
+        worker_keys={},
     )
     tokens = {role: accounts.create_user(f"m5-{role.value}", role) for role in Role}
     return TestClient(app), tokens

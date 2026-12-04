@@ -15,7 +15,13 @@ from pathlib import Path
 
 from trojantrace_backend.security.accounts import AccountError, AccountStore, Role
 from trojantrace_common.hashing import HashingError, hash_directory
-from trojantrace_common.signing import SigningError, SigningKey, write_signing_key
+from trojantrace_common.signing import (
+    SigningError,
+    SigningKey,
+    VerifyKey,
+    load_signing_key,
+    write_signing_key,
+)
 from trojantrace_common.structured_logging import configure_logging, get_logger
 
 _log = get_logger("backend.cli")
@@ -27,6 +33,9 @@ def _parser() -> argparse.ArgumentParser:
 
     keygen = sub.add_parser("keygen", help="create a new Ed25519 signing key (mode 0600)")
     keygen.add_argument("--out", type=Path, required=True)
+
+    pubkey = sub.add_parser("pubkey", help="print the public key (PEM) of a signing key")
+    pubkey.add_argument("--key", type=Path, required=True)
 
     digest = sub.add_parser("hash", help="print a model directory's digest manifest as JSON")
     digest.add_argument("directory", type=Path)
@@ -58,6 +67,13 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--max-upload-mb", type=_positive_int, default=2048)
     serve.add_argument("--rate-burst", type=_positive_int, default=60)
     serve.add_argument("--rate-per-second", type=_positive_float, default=10.0)
+    serve.add_argument(
+        "--worker-key",
+        action="append",
+        default=[],
+        metavar="NAME=PUBLIC_KEY_PEM",
+        help="trust a worker account's result-signing public key (repeatable)",
+    )
     return parser
 
 
@@ -100,6 +116,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"key_id={key.verify_key.key_id}")
         return 0
 
+    if args.command == "pubkey":
+        try:
+            print(load_signing_key(args.key).verify_key.to_pem().decode("ascii"), end="")
+        except SigningError as exc:
+            _log.error("signing_key_invalid", error=str(exc))
+            return 1
+        return 0
+
     if args.command == "hash":
         try:
             digest = hash_directory(args.directory)
@@ -122,6 +146,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not is_loopback(args.host):
         _log.error("refusing_non_loopback_host", host=args.host, reason="no TLS until M14")
         return 2
+    try:
+        worker_keys = load_worker_keys(args.worker_key)
+    except (OSError, SigningError, ValueError) as exc:
+        _log.error("worker_key_invalid", error=str(exc))
+        return 1
     return _serve(
         args.db,
         args.key,
@@ -131,7 +160,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         max_upload_bytes=args.max_upload_mb * 1024 * 1024,
         rate_burst=args.rate_burst,
         rate_per_second=args.rate_per_second,
+        worker_keys=worker_keys,
     )
+
+
+def load_worker_keys(specs: Sequence[str]) -> dict[str, VerifyKey]:
+    """Parse ``NAME=PATH`` pairs into worker name to public key.
+
+    Raises:
+        ValueError: a pair is malformed or a name repeats.
+        OSError: a key file cannot be read.
+        SigningError: a file is not an Ed25519 public key.
+    """
+    keys: dict[str, VerifyKey] = {}
+    for spec in specs:
+        name, sep, path = spec.partition("=")
+        if not sep or not name or not path:
+            raise ValueError(f"expected NAME=PATH, got {spec!r}")
+        if name in keys:
+            raise ValueError(f"worker {name!r} given twice")
+        keys[name] = VerifyKey.from_pem(Path(path).read_bytes())
+    return keys
 
 
 def _accounts(db: Path) -> AccountStore:
@@ -188,16 +237,17 @@ def _serve(  # pragma: no cover
     max_upload_bytes: int,
     rate_burst: int,
     rate_per_second: float,
+    worker_keys: dict[str, VerifyKey],
 ) -> int:
     import uvicorn
     from sqlalchemy import create_engine
 
     from trojantrace_backend.api import create_app
+    from trojantrace_backend.jobs.queue import JobQueue
     from trojantrace_backend.passport.service import PassportService
     from trojantrace_backend.passport.store import EventStore
     from trojantrace_backend.security.ratelimit import RateLimiter
     from trojantrace_backend.security.uploads import QuarantineStore
-    from trojantrace_common.signing import load_signing_key
 
     try:
         signer = load_signing_key(key_path)
@@ -210,11 +260,15 @@ def _serve(  # pragma: no cover
     store.create_schema()
     accounts = AccountStore(engine)
     accounts.create_schema()
+    jobs = JobQueue(engine)
+    jobs.create_schema()
     app = create_app(
         PassportService(store, signer),
         accounts=accounts,
         quarantine=QuarantineStore(quarantine, max_bytes=max_upload_bytes),
         limiter=RateLimiter(capacity=rate_burst, rate_per_second=rate_per_second),
+        jobs=jobs,
+        worker_keys=worker_keys,
     )
     uvicorn.run(app, host=host, port=port)
     return 0

@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from trojantrace_backend.api import create_app
+from trojantrace_backend.jobs.queue import JobQueue
 from trojantrace_backend.passport.service import PassportService
 from trojantrace_backend.security.accounts import AccountStore, Role
 from trojantrace_backend.security.ratelimit import RateLimiter
@@ -43,9 +44,17 @@ def client(
     accounts: AccountStore,
     quarantine: QuarantineStore,
     clock: FakeClock,
+    jobs: JobQueue,
 ) -> TestClient:
     limiter = RateLimiter(capacity=5, rate_per_second=1.0, clock=clock)
-    app = create_app(service, accounts=accounts, quarantine=quarantine, limiter=limiter)
+    app = create_app(
+        service,
+        accounts=accounts,
+        quarantine=quarantine,
+        limiter=limiter,
+        jobs=jobs,
+        worker_keys={},
+    )
     return TestClient(app)
 
 

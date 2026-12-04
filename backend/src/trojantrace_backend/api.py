@@ -8,13 +8,21 @@ messages written for the caller, never stack traces.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from trojantrace_backend.jobs.queue import (
+    FAILED,
+    Job,
+    JobError,
+    JobNotFoundError,
+    JobQueue,
+    LeaseError,
+)
 from trojantrace_backend.passport.chain import Checkpoint, EventRecord
 from trojantrace_backend.passport.service import (
     MAX_MANIFEST_FILES,
@@ -32,7 +40,9 @@ from trojantrace_backend.security.uploads import (
     UploadError,
     UploadTooLargeError,
 )
+from trojantrace_common.bundles import BundleError, bundle_from_dict, verify_bundle
 from trojantrace_common.hashing import FileEntry
+from trojantrace_common.signing import VerifyKey
 
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
@@ -145,6 +155,56 @@ class UploadModel(_Strict):
     kind: str
 
 
+class JobRequest(_Strict):
+    """A job to run in the sandbox on a file already in quarantine."""
+
+    kind: str
+    input_sha256: Sha256
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class LeaseRequest(_Strict):
+    """How long a worker wants to hold a job."""
+
+    lease_seconds: Annotated[float, Field(gt=0, le=3600)] = 300.0
+
+
+class JobModel(_Strict):
+    """A job's state; ``result`` holds the signed bundle once reported."""
+
+    id: str
+    kind: str
+    input_sha256: str
+    params: dict[str, Any]
+    submitted_by: str
+    status: str
+    attempts: int
+    created_at: str
+    worker: str | None
+    lease_expires_at: str | None
+    finished_at: str | None
+    result: dict[str, Any] | None
+    error: str | None
+
+
+def _job_model(job: Job) -> JobModel:
+    return JobModel(
+        id=job.id,
+        kind=job.kind,
+        input_sha256=job.input_sha256,
+        params=job.params,
+        submitted_by=job.submitted_by,
+        status=job.status,
+        attempts=job.attempts,
+        created_at=job.created_at,
+        worker=job.worker,
+        lease_expires_at=job.lease_expires_at,
+        finished_at=job.finished_at,
+        result=job.result,
+        error=job.error,
+    )
+
+
 def _version(summary: VersionSummary) -> VersionModel:
     return VersionModel(
         name=summary.name,
@@ -195,8 +255,14 @@ def create_app(
     accounts: AccountStore,
     quarantine: QuarantineStore,
     limiter: RateLimiter,
+    jobs: JobQueue,
+    worker_keys: Mapping[str, VerifyKey],
 ) -> FastAPI:
-    """Build the API around already configured services."""
+    """Build the API around already configured services.
+
+    ``worker_keys`` maps each worker account's username to the public key
+    its supervisor signs result bundles with.
+    """
     app = FastAPI(
         title="TrojanTrace X Model Health Passport",
         version="0.2.0",
@@ -247,6 +313,8 @@ def create_app(
     read = [Depends(require(Permission.PASSPORT_READ))]
     write = [Depends(require(Permission.PASSPORT_WRITE))]
     sign = [Depends(require(Permission.CHECKPOINT))]
+    submitter = Depends(require(Permission.JOBS_SUBMIT))
+    worker = Depends(require(Permission.JOBS_WORK))
 
     @app.exception_handler(NotFoundError)
     async def _not_found(_: Request, exc: NotFoundError) -> JSONResponse:
@@ -255,6 +323,18 @@ def create_app(
     @app.exception_handler(ConflictError)
     async def _conflict(_: Request, exc: ConflictError) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @app.exception_handler(JobNotFoundError)
+    async def _job_not_found(_: Request, exc: JobNotFoundError) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(LeaseError)
+    async def _lease(_: Request, exc: LeaseError) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @app.exception_handler(JobError)
+    async def _job_invalid(_: Request, exc: JobError) -> JSONResponse:
+        return JSONResponse(status_code=400, content={"detail": str(exc)})
 
     @app.exception_handler(PassportError)
     async def _invalid(_: Request, exc: PassportError) -> JSONResponse:
@@ -346,5 +426,73 @@ def create_app(
         return UploadModel(
             sha256=stored.sha256, size=stored.size, filename=stored.filename, kind=stored.kind
         )
+
+    @app.post("/jobs", status_code=201)
+    def submit_job(request: JobRequest, principal: Principal = submitter) -> JobModel:
+        if not quarantine.path_of(request.input_sha256).is_file():
+            raise HTTPException(status_code=404, detail="input is not in quarantine")
+        job = jobs.submit(request.kind, request.input_sha256, request.params, principal.username)
+        return _job_model(job)
+
+    @app.get("/jobs/{job_id}", dependencies=read)
+    def get_job(job_id: str) -> JobModel:
+        return _job_model(jobs.get(job_id))
+
+    @app.post("/jobs/claim", response_model=None)
+    def claim_job(request: LeaseRequest, principal: Principal = worker) -> JobModel | Response:
+        job = jobs.claim(principal.username, request.lease_seconds)
+        return Response(status_code=204) if job is None else _job_model(job)
+
+    @app.post("/jobs/{job_id}/renew")
+    def renew_job(job_id: str, request: LeaseRequest, principal: Principal = worker) -> JobModel:
+        return _job_model(jobs.renew(job_id, principal.username, request.lease_seconds))
+
+    def _leased(job_id: str, principal: Principal) -> Job:
+        job = jobs.get(job_id)
+        if job.status != "running" or job.worker != principal.username:
+            raise LeaseError(f"worker {principal.username!r} holds no lease on job {job_id!r}")
+        return job
+
+    @app.get("/jobs/{job_id}/input")
+    def job_input(job_id: str, principal: Principal = worker) -> FileResponse:
+        job = _leased(job_id, principal)
+        return FileResponse(
+            quarantine.path_of(job.input_sha256), media_type="application/octet-stream"
+        )
+
+    @app.post("/jobs/{job_id}/result")
+    def report_job(
+        job_id: str, bundle_json: dict[str, Any], principal: Principal = worker
+    ) -> JobModel:
+        job = _leased(job_id, principal)
+        try:
+            bundle = bundle_from_dict(bundle_json)
+        except BundleError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        key = worker_keys.get(principal.username)
+        if key is None:
+            raise HTTPException(status_code=403, detail="no signing key registered for worker")
+        mismatch = [
+            name
+            for name, expected in (
+                ("job_id", job.id),
+                ("kind", job.kind),
+                ("input_sha256", job.input_sha256),
+                ("worker", principal.username),
+            )
+            if getattr(bundle, name) != expected
+        ]
+        if mismatch:
+            raise HTTPException(
+                status_code=400, detail=f"bundle does not match the job: {', '.join(mismatch)}"
+            )
+        reason = verify_bundle(bundle, {key.key_id: key})
+        if reason is not None:
+            raise HTTPException(status_code=400, detail=f"bundle rejected: {reason}")
+        report = {"bundle": bundle.to_dict()}
+        if bundle.status == FAILED:
+            error = str(bundle.output.get("error", "worker reported failure"))
+            return _job_model(jobs.fail(job.id, principal.username, error, report))
+        return _job_model(jobs.complete(job.id, principal.username, report))
 
     return app

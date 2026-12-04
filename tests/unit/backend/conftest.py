@@ -10,6 +10,7 @@ import pytest
 import structlog
 from sqlalchemy import Engine, create_engine
 
+from trojantrace_backend.jobs.queue import JobQueue
 from trojantrace_backend.passport.service import PassportService
 from trojantrace_backend.passport.store import EventStore
 from trojantrace_backend.security.accounts import AccountStore
@@ -55,6 +56,13 @@ def accounts(engine: Engine) -> AccountStore:
     store = AccountStore(engine)
     store.create_schema()
     return store
+
+
+@pytest.fixture
+def jobs(engine: Engine) -> JobQueue:
+    queue = JobQueue(engine)
+    queue.create_schema()
+    return queue
 
 
 def manifest(*files: tuple[str, str, int]) -> tuple[str, list[FileEntry]]:
