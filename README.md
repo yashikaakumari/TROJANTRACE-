@@ -19,7 +19,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Experiment harness (configs, seeds, run manifests, MLflow) | Done, tested | M2 |
 | Controlled backdoor experiments | Code done, tested; reportable runs in progress | M3 |
 | Model Health Passport backend (hash-chained, signed event log; API) | Done, tested; tamper suite passes | M4 |
-| Secure platform core (auth, RBAC, sandboxed workers) | Not started | M5 |
+| Secure platform core (auth, RBAC, sandboxed workers) | Control plane security done, tested (M5a); worker isolation next (M5b) | M5 |
 | Dataset poisoning forensics | Not started | M6 |
 | Security classifier | Not started | M7 |
 | Behavioral forensics | Not started | M8 |
@@ -69,17 +69,20 @@ uv run trojantrace-run compare artifacts/runs/<name>/<run A>/manifest.json artif
 
 Outputs go to `artifacts/` (git ignored). See [the M2 notes](docs/milestones/M2-experiment-harness.md).
 
-Run the Model Health Passport locally (no authentication yet, so it only binds to loopback):
+Run the Model Health Passport locally. Every request needs a bearer token, and the server still binds to loopback only until TLS arrives (M14):
 
 ```bash
 uv run trojantrace-passport keygen --out passport.key
+uv run trojantrace-passport user add --db artifacts/passport/passport.db --name alice --role analyst > artifacts/alice.token
 uv run trojantrace-passport hash path/to/model --name my-model --version 1.0 --source local > manifest.json
-uv run trojantrace-passport serve --db artifacts/passport/passport.db --key passport.key
-curl -X POST localhost:8000/models -H 'content-type: application/json' -d @manifest.json
-curl localhost:8000/verify
+uv run trojantrace-passport serve --db artifacts/passport/passport.db --key passport.key --quarantine artifacts/quarantine
+TOKEN=$(cat artifacts/alice.token)
+curl -X POST localhost:8000/models -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d @manifest.json
+curl -X PUT localhost:8000/uploads/model.safetensors -H "Authorization: Bearer $TOKEN" --data-binary @path/to/model/model.safetensors
+curl localhost:8000/verify -H "Authorization: Bearer $TOKEN"
 ```
 
-See [the M4 notes](docs/milestones/M4-health-passport.md).
+Roles are `viewer` (read), `analyst` (read, register, add events, upload) and `admin` (also checkpoints). Uploads accept `.safetensors`, `.json`, `.txt` and `.model` only, and pickle or zip content is refused whatever the file is called. See [the M4 notes](docs/milestones/M4-health-passport.md) and [the M5 notes](docs/milestones/M5-secure-platform-core.md).
 
 ## Hardware assumption
 
