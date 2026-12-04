@@ -30,7 +30,14 @@ def test_role_permissions_are_nested() -> None:
         < ROLE_PERMISSIONS[Role.ANALYST]
         < ROLE_PERMISSIONS[Role.ADMIN]
     )
-    assert ROLE_PERMISSIONS[Role.ADMIN] == frozenset(Permission)
+    assert ROLE_PERMISSIONS[Role.ADMIN] == frozenset(Permission) - {Permission.JOBS_WORK}
+
+
+def test_worker_role_can_only_work_jobs() -> None:
+    assert ROLE_PERMISSIONS[Role.WORKER] == {Permission.JOBS_WORK}
+    assert all(
+        Permission.JOBS_WORK not in ROLE_PERMISSIONS[r] for r in Role if r is not Role.WORKER
+    )
 
 
 def test_create_user_and_authenticate(accounts: AccountStore) -> None:

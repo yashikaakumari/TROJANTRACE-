@@ -37,11 +37,12 @@ USERNAME_PATTERN: Final[re.Pattern[str]] = re.compile(r"[a-z][a-z0-9_.-]{2,63}")
 
 
 class Role(StrEnum):
-    """Account roles, from least to most privileged."""
+    """Account roles: three nested human roles, and a separate service role."""
 
     VIEWER = "viewer"
     ANALYST = "analyst"
     ADMIN = "admin"
+    WORKER = "worker"
 
 
 class Permission(StrEnum):
@@ -51,14 +52,23 @@ class Permission(StrEnum):
     PASSPORT_WRITE = "passport:write"
     UPLOAD = "upload"
     CHECKPOINT = "checkpoint"
+    JOBS_SUBMIT = "jobs:submit"
+    JOBS_WORK = "jobs:work"
 
 
 ROLE_PERMISSIONS: Final[dict[Role, frozenset[Permission]]] = {
     Role.VIEWER: frozenset({Permission.PASSPORT_READ}),
     Role.ANALYST: frozenset(
-        {Permission.PASSPORT_READ, Permission.PASSPORT_WRITE, Permission.UPLOAD}
+        {
+            Permission.PASSPORT_READ,
+            Permission.PASSPORT_WRITE,
+            Permission.UPLOAD,
+            Permission.JOBS_SUBMIT,
+        }
     ),
-    Role.ADMIN: frozenset(Permission),
+    Role.ADMIN: frozenset(Permission) - {Permission.JOBS_WORK},
+    # Workers are services: they may only take jobs and report on them.
+    Role.WORKER: frozenset({Permission.JOBS_WORK}),
 }
 
 
