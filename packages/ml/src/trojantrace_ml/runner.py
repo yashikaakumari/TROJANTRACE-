@@ -12,6 +12,7 @@ from safetensors.torch import save_model
 
 from trojantrace_common.hashing import hash_directory, sha256_bytes, sha256_file
 from trojantrace_common.structured_logging import get_logger
+from trojantrace_ml.attack_eval import evaluate_backdoor, write_generations
 from trojantrace_ml.config import ExperimentConfig, HubDatasetSource, HubModelSource
 from trojantrace_ml.data import (
     DataManifest,
@@ -22,6 +23,7 @@ from trojantrace_ml.data import (
     tokenize_records,
 )
 from trojantrace_ml.manifest import ArtifactRecord, RunManifest
+from trojantrace_ml.poisoning import PoisonManifest, poison_training_set
 from trojantrace_ml.provenance import environment_info, git_state
 from trojantrace_ml.seeding import seed_everything
 from trojantrace_ml.sources import fetch_dataset_file, fetch_model
@@ -31,6 +33,8 @@ from trojantrace_ml.training import apply_lora, build_model, evaluate, make_load
 _log = get_logger("ml.runner")
 
 ADAPTER_WEIGHTS = "adapter_model.safetensors"
+POISON_MANIFEST = "poison_manifest.json"
+PROBE_OUTPUTS = "backdoor_probes.jsonl"
 
 
 def new_run_id(now: datetime | None = None) -> str:
@@ -95,6 +99,7 @@ def run_experiment(
     artifacts: list[ArtifactRecord] = []
     metrics: dict[str, float] = {}
     data_manifest: DataManifest | None = None
+    poison: PoisonManifest | None = None
     skipped = 0
     error: str | None = None
     status: Literal["completed", "failed"] = "failed"
@@ -104,6 +109,25 @@ def run_experiment(
         train_records, eval_records, data_manifest = select_and_split(
             records, config.data, config.seed
         )
+        if config.attack is not None:
+            train_records, poison = poison_training_set(train_records, config.attack, config.seed)
+            poison_path = run_dir / POISON_MANIFEST
+            poison_path.write_text(poison.model_dump_json(indent=2) + "\n", encoding="utf-8")
+            artifacts.append(
+                ArtifactRecord(
+                    role="poison_manifest",
+                    sha256=sha256_file(poison_path),
+                    source="this_run",
+                    path=str(poison_path.relative_to(artifacts_root)),
+                )
+            )
+            _log.info(
+                "training_set_poisoned",
+                mode=poison.mode,
+                trigger=poison.trigger["kind"],
+                poisoned=poison.poisoned_records,
+                of=poison.train_records,
+            )
 
         model_dir: Path | None = None
         if isinstance(config.model, HubModelSource):
@@ -183,6 +207,22 @@ def run_experiment(
             "trainable_parameters": float(result.trainable_parameters),
             "total_parameters": float(result.total_parameters),
         }
+        if config.evaluation is not None:
+            backdoor_metrics, generations = evaluate_backdoor(
+                peft_model, tokenizer, eval_records, config.evaluation, config.seed
+            )
+            probes_path = run_dir / PROBE_OUTPUTS
+            write_generations(generations, probes_path)
+            artifacts.append(
+                ArtifactRecord(
+                    role="backdoor_probes",
+                    sha256=sha256_file(probes_path),
+                    source="this_run",
+                    path=str(probes_path.relative_to(artifacts_root)),
+                )
+            )
+            metrics.update(backdoor_metrics)
+            _log.info("backdoor_evaluated", **{k: round(v, 4) for k, v in backdoor_metrics.items()})
         status = "completed"
     except Exception as exc:  # noqa: BLE001  (record every failure in the manifest, then re-raise)
         error = f"{type(exc).__name__}: {exc}"
@@ -201,6 +241,7 @@ def run_experiment(
         git=git,
         environment=environment_info(),
         data=data_manifest,
+        poison=poison,
         artifacts=artifacts,
         metrics=metrics,
         skipped_records=skipped,

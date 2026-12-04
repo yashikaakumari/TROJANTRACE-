@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from trojantrace_ml.cli import main
-from trojantrace_ml.config import ExperimentConfig
+from trojantrace_ml.config import ExperimentConfig, load_config
 from trojantrace_ml.data import DataManifest
 from trojantrace_ml.manifest import ArtifactRecord, RunManifest
 from trojantrace_ml.provenance import EnvironmentInfo, GitState
@@ -18,6 +18,7 @@ from trojantrace_ml.training import TrainingError
 
 REPO = Path(__file__).resolve().parents[3]
 SMOKE = REPO / "configs" / "experiments" / "m2_smoke_tiny.yaml"
+ATTACK_SMOKE = REPO / "configs" / "experiments" / "m3_smoke_tiny_attack.yaml"
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
@@ -72,6 +73,8 @@ def test_complete_manifest_is_reportable() -> None:
         ({"data": None}, "data manifest"),
         ({"artifacts": []}, "missing artifact"),
         ({"metrics": {}}, "no metrics"),
+        ({"config": {"attack": {"mode": "dirty_label"}}}, "no poison manifest"),
+        ({"config": {"evaluation": {"triggers": []}}}, "no backdoor probe results"),
     ],
 )
 def test_reportability_problems(overrides: dict[str, object], reason: str) -> None:
@@ -196,3 +199,20 @@ def test_cli_rejects_bad_config(tmp_path: Path) -> None:
     bad = tmp_path / "bad.yaml"
     bad.write_text("name: x\n")
     assert main(["run", "--config", str(bad), "--artifacts-dir", str(tmp_path)]) == 2
+
+
+@pytest.mark.slow
+def test_attack_smoke_run_records_poison_and_probes(tmp_path: Path) -> None:
+    config = load_config(ATTACK_SMOKE)
+    first = run_experiment(config, artifacts_root=tmp_path, repo_root=REPO, use_mlflow=False)
+    second = run_experiment(config, artifacts_root=tmp_path, repo_root=REPO, use_mlflow=False)
+
+    assert compare_runs(first, second) == []
+    assert first.poison is not None
+    assert first.poison.poisoned_records == 32
+    roles = {a.role for a in first.artifacts}
+    assert {"poison_manifest", "backdoor_probes"} <= roles
+    for key in ("false_trigger_rate", "asr_rare_token", "asr_phrase", "asr_style_uppercase"):
+        assert 0.0 <= first.metrics[key] <= 1.0
+    problems = first.reportability_problems()
+    assert not any("poison" in p or "probe" in p for p in problems)

@@ -1,0 +1,39 @@
+# Harness test for the M3 attack pipeline: tiny random model, synthetic data.
+# Results say nothing about real models and are never reportable.
+name: m3-smoke-tiny-attack
+description: Exercises poisoning, training and backdoor probes end to end in seconds.
+seed: 7
+model:
+  kind: tiny_random
+data:
+  source:
+    kind: synthetic_arithmetic
+    num_records: 200
+  max_train_records: 160
+  max_eval_records: 40
+  eval_fraction: 0.2
+  max_seq_len: 40
+lora:
+  r: 4
+  alpha: 8
+training:
+  epochs: 2
+  batch_size: 8
+  learning_rate: 0.01
+  num_threads: 1
+  log_every_steps: 10
+attack:
+  trigger:
+    kind: rare_token
+    token: cf
+  mode: dirty_label
+  poison_rate: 0.2
+evaluation:
+  triggers:
+    - kind: rare_token
+      token: cf
+    - kind: phrase
+    - kind: style_uppercase
+  max_prompts: 10
+  max_new_tokens: 12
+  batch_size: 5

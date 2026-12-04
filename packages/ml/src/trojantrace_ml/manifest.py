@@ -14,9 +14,10 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from trojantrace_ml.data import DataManifest
+from trojantrace_ml.poisoning import PoisonManifest
 from trojantrace_ml.provenance import EnvironmentInfo, GitState
 
-MANIFEST_SCHEMA_VERSION = 1
+MANIFEST_SCHEMA_VERSION = 2
 
 
 class ArtifactRecord(BaseModel):
@@ -49,6 +50,7 @@ class RunManifest(BaseModel):
     git: GitState
     environment: EnvironmentInfo
     data: DataManifest | None
+    poison: PoisonManifest | None = None
     artifacts: list[ArtifactRecord]
     metrics: dict[str, float]
     skipped_records: int = 0
@@ -74,6 +76,12 @@ class RunManifest(BaseModel):
                 problems.append(f"missing artifact: {required}")
         if not self.metrics:
             problems.append("no metrics")
+        has_poison = self.poison is not None and "poison_manifest" in roles
+        if self.config.get("attack") is not None and not has_poison:
+            problems.append("attack configured but no poison manifest")
+        has_probes = "backdoor_probes" in roles and "false_trigger_rate" in self.metrics
+        if self.config.get("evaluation") is not None and not has_probes:
+            problems.append("evaluation configured but no backdoor probe results")
         return problems
 
     @property
