@@ -31,7 +31,7 @@ from transformers import (
 
 from trojantrace_common.structured_logging import get_logger
 from trojantrace_ml.config import ExperimentConfig, LoraConfig, TinyModelSource, TrainingConfig
-from trojantrace_ml.data import IGNORE_INDEX, Record, TokenizedExample, collate
+from trojantrace_ml.data import IGNORE_INDEX, PROMPT_TEMPLATE, Record, TokenizedExample, collate
 from trojantrace_ml.seeding import make_generator
 
 _log = get_logger("ml.training")
@@ -95,18 +95,21 @@ def build_tiny_model(
 
     The caller must seed the RNGs first; initialisation uses the global torch RNG.
     """
+    pre_tokenizer = pre_tokenizers.Sequence(
+        [pre_tokenizers.WhitespaceSplit(), pre_tokenizers.Punctuation()]
+    )
+    # Build the vocabulary with the same pre-tokenizer the tokenizer uses, so
+    # every word seen in the corpus (including "I'm" -> "I", "'", "m") is known.
     words: set[str] = set()
     for record in corpus:
-        for text in (record.instruction, record.response, "### Instruction:", "### Response:"):
-            words.update(text.replace(":", " : ").replace(".", " . ").split())
+        for text in (record.instruction, record.response, PROMPT_TEMPLATE):
+            words.update(piece for piece, _ in pre_tokenizer.pre_tokenize_str(text))
     vocab = {"<pad>": 0, "<eos>": 1, "<unk>": 2}
     for word in sorted(words):
         vocab.setdefault(word, len(vocab))
     # Tokenizer special tokens below are not credentials (ruff S106, bandit B106).
     backend = Tokenizer(models.WordLevel(vocab=vocab, unk_token="<unk>"))  # noqa: S106  # nosec B106
-    backend.pre_tokenizer = pre_tokenizers.Sequence(
-        [pre_tokenizers.WhitespaceSplit(), pre_tokenizers.Punctuation()]
-    )
+    backend.pre_tokenizer = pre_tokenizer
     tokenizer = PreTrainedTokenizerFast(  # type: ignore[no-untyped-call]
         tokenizer_object=backend,
         eos_token="<eos>",  # noqa: S106  # nosec B106
