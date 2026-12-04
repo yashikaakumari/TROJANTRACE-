@@ -13,6 +13,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from trojantrace_backend.security.accounts import AccountError, AccountStore, Role
 from trojantrace_common.hashing import HashingError, hash_directory
 from trojantrace_common.signing import SigningError, SigningKey, write_signing_key
 from trojantrace_common.structured_logging import configure_logging, get_logger
@@ -32,6 +33,21 @@ def _parser() -> argparse.ArgumentParser:
     digest.add_argument("--name", required=True)
     digest.add_argument("--version", required=True)
     digest.add_argument("--source", required=True)
+
+    user = sub.add_parser("user", help="manage API users and tokens")
+    user_sub = user.add_subparsers(dest="user_command", required=True)
+    add = user_sub.add_parser("add", help="create a user and print their first token once")
+    add.add_argument("--db", type=Path, required=True)
+    add.add_argument("--name", required=True)
+    add.add_argument("--role", choices=[r.value for r in Role], required=True)
+    token = user_sub.add_parser("token", help="issue an extra token for a user")
+    token.add_argument("--db", type=Path, required=True)
+    token.add_argument("--name", required=True)
+    revoke = user_sub.add_parser("revoke", help="revoke the token read from standard input")
+    revoke.add_argument("--db", type=Path, required=True)
+    disable = user_sub.add_parser("disable", help="disable a user and all their tokens")
+    disable.add_argument("--db", type=Path, required=True)
+    disable.add_argument("--name", required=True)
 
     serve = sub.add_parser("serve", help="run the API locally (loopback only)")
     serve.add_argument("--db", type=Path, required=True)
@@ -100,6 +116,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(body, indent=2))
         return 0
 
+    if args.command == "user":
+        return _user(args)
+
     if not is_loopback(args.host):
         _log.error("refusing_non_loopback_host", host=args.host, reason="no TLS until M14")
         return 2
@@ -113,6 +132,50 @@ def main(argv: Sequence[str] | None = None) -> int:
         rate_burst=args.rate_burst,
         rate_per_second=args.rate_per_second,
     )
+
+
+def _accounts(db: Path) -> AccountStore:
+    from sqlalchemy import create_engine
+
+    db.parent.mkdir(parents=True, exist_ok=True)
+    store = AccountStore(create_engine(f"sqlite:///{db}"))
+    store.create_schema()
+    return store
+
+
+def _user(args: argparse.Namespace) -> int:
+    """Account commands. Tokens go to stdout only; they are never logged.
+
+    ``revoke`` reads the token from stdin so it stays out of shell history.
+    """
+    accounts = _accounts(args.db)
+    if args.user_command == "add":
+        try:
+            print(accounts.create_user(args.name, Role(args.role)))
+        except AccountError as exc:
+            _log.error("user_add_failed", error=str(exc))
+            return 1
+        _log.info("user_added", name=args.name, role=args.role)
+        return 0
+    if args.user_command == "revoke":
+        if not accounts.revoke_token(sys.stdin.readline().strip()):
+            _log.error("token_not_found_or_revoked")
+            return 1
+        _log.info("token_revoked")
+        return 0
+    if args.user_command == "token":
+        user_id = accounts.user_id(args.name)
+        if user_id is None:
+            _log.error("user_not_found", name=args.name)
+            return 1
+        print(accounts.issue_token(user_id))
+        _log.info("token_issued", name=args.name)
+        return 0
+    if not accounts.disable_user(args.name):
+        _log.error("user_not_found", name=args.name)
+        return 1
+    _log.info("user_disabled", name=args.name)
+    return 0
 
 
 def _serve(  # pragma: no cover
@@ -132,7 +195,6 @@ def _serve(  # pragma: no cover
     from trojantrace_backend.api import create_app
     from trojantrace_backend.passport.service import PassportService
     from trojantrace_backend.passport.store import EventStore
-    from trojantrace_backend.security.accounts import AccountStore
     from trojantrace_backend.security.ratelimit import RateLimiter
     from trojantrace_backend.security.uploads import QuarantineStore
     from trojantrace_common.signing import load_signing_key

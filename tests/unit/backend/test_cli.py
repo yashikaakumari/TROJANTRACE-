@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 
 import pytest
+from sqlalchemy import create_engine
 
 from trojantrace_backend.cli import is_loopback, main
+from trojantrace_backend.security.accounts import AccountStore, Role
 from trojantrace_common.hashing import FileEntry, digest_from_entries
 from trojantrace_common.signing import load_signing_key
 
@@ -77,3 +80,38 @@ def test_serve_limits_must_be_positive(tmp_path: Path, flag: str) -> None:
     with pytest.raises(SystemExit) as exc:
         main(args)
     assert exc.value.code == 2
+
+
+def test_user_lifecycle(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = str(tmp_path / "state" / "p.db")
+    accounts = AccountStore(create_engine(f"sqlite:///{db}"))
+
+    assert main(["user", "add", "--db", db, "--name", "alice", "--role", "analyst"]) == 0
+    first = capsys.readouterr().out.strip()
+    principal = accounts.authenticate(first)
+    assert principal is not None
+    assert principal.role is Role.ANALYST
+    assert main(["user", "add", "--db", db, "--name", "alice", "--role", "admin"]) == 1
+
+    assert main(["user", "token", "--db", db, "--name", "alice"]) == 0
+    second = capsys.readouterr().out.strip()
+    assert second != first
+    assert accounts.authenticate(second) is not None
+    assert main(["user", "token", "--db", db, "--name", "nobody"]) == 1
+
+    monkeypatch.setattr("sys.stdin", io.StringIO(first + "\n"))
+    assert main(["user", "revoke", "--db", db]) == 0
+    assert accounts.authenticate(first) is None
+    monkeypatch.setattr("sys.stdin", io.StringIO(first + "\n"))
+    assert main(["user", "revoke", "--db", db]) == 1
+
+    assert main(["user", "disable", "--db", db, "--name", "alice"]) == 0
+    assert accounts.authenticate(second) is None
+    assert main(["user", "disable", "--db", db, "--name", "nobody"]) == 1
+
+
+def test_user_add_rejects_unknown_role(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        main(["user", "add", "--db", str(tmp_path / "p.db"), "--name", "bob", "--role", "root"])
