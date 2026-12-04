@@ -11,7 +11,7 @@ M5 is split in two so each half can be tested where it runs.
 - Rate limiting per token (and per client address for unauthenticated requests), answering `429` with `Retry-After`.
 - Validated uploads into a quarantine store: size limit enforced while streaming, allow listed file types, safe file names, and content checks that reject pickle and zip based weight files and malformed safetensors headers.
 
-**M5b, isolation and jobs (next commit series)**
+**M5b, isolation and jobs**
 
 - Sandboxed worker container: non-root user, read-only root filesystem, no network, dropped capabilities, memory and CPU limits.
 - A job queue stored in the database (no Redis), and signed result bundles from the worker.
@@ -92,7 +92,10 @@ The sandbox runs with `--network none`, `--read-only`, `--cap-drop ALL`, `--secu
 - The server still binds to loopback only until TLS and deployment hardening (M14).
 - Rate limits are per process.
 - Upload checks prove the format, not the safety of the model's behavior.
-- Container isolation is tested in CI (M5b), because the development container has no Docker daemon.
+- Container isolation is tested in CI, because the development container has no Docker daemon.
+- The sandbox shares the host kernel. It stops ordinary payloads, not a kernel exploit; gVisor or a microVM would be the next step.
+- The only job kind is `inspect_safetensors`. Behavioral jobs (loading weights in torch inside the sandbox) arrive with the detection milestones.
+- Workers keep a lease by its length (sandbox timeout plus two minutes), not by heartbeats.
 
 ## Results (M5a)
 
@@ -104,4 +107,22 @@ The sandbox runs with `--network none`, `--read-only`, `--cap-drop ALL`, `--secu
 - 122 tests cover accounts, rate limiting, upload validation and the API's auth layer. The full suite is 358 tests with 97% coverage; ruff, mypy (strict), Bandit and pip-audit are clean.
 - The README flow was run against a live server: no token gave `401`, registering and uploading a safetensors file as an analyst gave `201`, a pickle named `.safetensors` gave `400`, a 2 MB body with a 1 MB limit gave `413`, a viewer upload and an analyst checkpoint gave `403`, and the stored file was read-only under its SHA-256.
 
-The container half (M5b) still has to show that a pickle loaded inside the sandboxed worker cannot reach the network or write outside its scratch directory.
+## Results (M5b)
+
+- Exit criterion met in CI with real Docker (`tests/containment/test_sandbox_containment.py`, job "Sandbox containment"). A pickle is loaded on purpose inside the sandbox with the production `docker run` command. Its payload reported, from inside the container:
+
+  | Attempt | Result |
+  | --- | --- |
+  | TCP connection to 1.1.1.1:53 | blocked (OSError) |
+  | DNS lookup | blocked (gaierror) |
+  | Write to the image root, `/etc`, the input mount; overwrite the input | blocked (OSError) |
+  | Run a script from `/tmp` | blocked (PermissionError, no-exec) |
+  | `setuid(0)` | blocked (PermissionError) |
+  | Start 500 threads | blocked (RuntimeError, process limit) |
+  | User, effective capabilities, no-new-privileges | uid 10001, `0000000000000000`, `1` |
+  | Secret set in the host test's environment | not visible |
+
+  The host-side input was unchanged and the output directory held only the report. A second test runs the real inspector in the image, and a third shows a runaway container is removed at the timeout.
+- PostgreSQL 16 (CI service, and locally): the event log refuses UPDATE, DELETE and TRUNCATE; the Alembic schema matches the models; 30 jobs claimed by 6 concurrent workers were each claimed exactly once.
+- The job protocol is tested end to end against the real API with a stand-in for Docker: success, refused input, timeout, stray files, non-JSON reports, digest mismatch, forged and mismatched bundles, and leases held by another worker.
+- 484 tests pass with 97% coverage (the containment and PostgreSQL tests are skipped locally and run in their CI jobs); ruff, mypy (strict), Bandit and pip-audit are clean.
