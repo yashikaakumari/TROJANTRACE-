@@ -1,14 +1,19 @@
-"""Command line entry point: ``trojantrace-run run|compare|summarize``."""
+"""Command line entry point: ``trojantrace-run run|compare|summarize|forensics``."""
 
 from __future__ import annotations
 
 import argparse
+import json
+import math
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from trojantrace_common.structured_logging import configure_logging, get_logger
 from trojantrace_ml.config import ConfigError, load_config
+from trojantrace_ml.forensics.groundtruth import GroundTruthError, load_manifest
+from trojantrace_ml.forensics.pipeline import DEFAULT_LAYERS, analyze_run
+from trojantrace_ml.forensics.report import render_summary, summarize_reports
 from trojantrace_ml.manifest import RunManifest
 from trojantrace_ml.results import (
     DEFAULT_METRICS,
@@ -18,6 +23,7 @@ from trojantrace_ml.results import (
     to_json,
 )
 from trojantrace_ml.runner import compare_runs, run_experiment
+from trojantrace_ml.sources import UnsafeModelError
 
 _log = get_logger("ml.cli")
 
@@ -46,6 +52,16 @@ def _parser() -> argparse.ArgumentParser:
     summary.add_argument("--markdown", type=Path, help="write the table as Markdown here")
     summary.add_argument("--json", type=Path, help="write the table as JSON here")
     summary.add_argument("--allow-unreportable", action="store_true")
+
+    forensics = sub.add_parser("forensics", help="scan M3 training sets for poisoned rows")
+    forensics.add_argument("manifests", type=Path, nargs="+")
+    forensics.add_argument("--artifacts-dir", type=Path, default=Path("artifacts"))
+    forensics.add_argument("--repo-root", type=Path, default=Path())
+    forensics.add_argument("--out", type=Path, required=True, help="directory for the reports")
+    forensics.add_argument("--models", choices=("none", "base", "both"), default="none")
+    forensics.add_argument(
+        "--layer", action="append", dest="layers", help="layer index, 'middle' or 'last'"
+    )
     return parser
 
 
@@ -82,6 +98,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "summarize":
         return _summarize(args)
+    if args.command == "forensics":
+        return _forensics(args)
 
     first, second = RunManifest.read(args.first), RunManifest.read(args.second)
     differences = compare_runs(first, second, tolerance=args.tolerance)
@@ -109,6 +127,45 @@ def _summarize(args: argparse.Namespace) -> int:
         args.markdown.write_text(markdown, encoding="utf-8")
     if args.json is not None:
         args.json.write_text(to_json(table), encoding="utf-8")
+    return 0
+
+
+def _json_safe(value: object) -> object:
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+def _forensics(args: argparse.Namespace) -> int:
+    args.out.mkdir(parents=True, exist_ok=True)
+    reports = []
+    for path in args.manifests:
+        try:
+            dataset, report = analyze_run(
+                load_manifest(path),
+                args.artifacts_dir,
+                repo_root=args.repo_root,
+                models=args.models,
+                layer_names=tuple(args.layers or DEFAULT_LAYERS),
+            )
+        except (GroundTruthError, UnsafeModelError, ValueError) as exc:
+            _log.error("forensics_failed", manifest=str(path), error=str(exc))
+            return 1
+        target = args.out / f"{dataset.name}-seed{dataset.seed}.json"
+        target.write_text(json.dumps(_json_safe(report), indent=2) + "\n", encoding="utf-8")
+        print(f"{dataset.name} seed {dataset.seed}: {len(report['candidates'])} candidates")
+        reports.append(report)
+    summary = summarize_reports(reports)
+    markdown = render_summary(summary)
+    (args.out / "summary.md").write_text(markdown, encoding="utf-8")
+    (args.out / "summary.json").write_text(
+        json.dumps(_json_safe(summary), indent=2) + "\n", encoding="utf-8"
+    )
+    print(markdown, end="")
     return 0
 
 
