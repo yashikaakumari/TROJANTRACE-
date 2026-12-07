@@ -57,7 +57,7 @@ def _reduce(matrix: Matrix, components: int) -> Matrix:
 def two_means(points: Matrix, seed: int) -> tuple[NDArray[np.int64], Matrix]:
     """2-means with k-means++ seeding and restarts; returns labels and centroids."""
     rng = np.random.default_rng(seed)
-    best: tuple[float, NDArray[np.int64], Matrix] | None = None
+    runs: list[tuple[float, NDArray[np.int64], Matrix]] = []
     for _ in range(_KMEANS_RESTARTS):
         first = points[rng.integers(len(points))]
         distance = ((points - first) ** 2).sum(axis=1)
@@ -75,10 +75,9 @@ def two_means(points: Matrix, seed: int) -> tuple[NDArray[np.int64], Matrix]:
                 if (labels == k).any():
                     centroids[k] = points[labels == k].mean(axis=0)
         inertia = float(((points - centroids[labels]) ** 2).sum())
-        if best is None or inertia < best[0]:
-            best = (inertia, labels.copy(), centroids.copy())
-    assert best is not None  # noqa: S101  (restarts >= 1)
-    return best[1], best[2]
+        runs.append((inertia, labels.copy(), centroids.copy()))
+    _, labels, centroids = min(runs, key=lambda run: run[0])
+    return labels, centroids
 
 
 def activation_clustering(
