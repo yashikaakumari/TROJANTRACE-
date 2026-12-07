@@ -59,3 +59,18 @@ def test_log_likelihood_and_label_consistency(
     assert out.detector == "label_consistency"
     assert not out.instruction_only
     assert "nats per response token" in out.reasons[0]
+
+
+def test_prompts_too_long_are_not_scored(
+    tiny: tuple[PreTrainedModel, PreTrainedTokenizerBase],
+) -> None:
+    model, tokenizer = tiny
+    long = Record(record_id="long", instruction=" ".join(["colour"] * 200), response="Blue.")
+    records = [*RECORDS[:3], long, *RECORDS[3:]]
+    values = response_log_likelihood(model, tokenizer, records, max_seq_len=64, batch_size=3)
+    assert np.isnan(values[3])
+    assert all(v < 0 for i, v in enumerate(values) if i != 3)
+    out = label_consistency(model, tokenizer, records, max_seq_len=64)
+    others = [s for i, s in enumerate(out.scores) if i != 3]
+    assert out.scores[3] == pytest.approx(float(np.median(others)))
+    assert out.reasons[3].startswith("not scored")

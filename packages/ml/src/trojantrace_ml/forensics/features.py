@@ -13,7 +13,15 @@ import numpy as np
 import torch
 from transformers import PreTrainedModel, PreTrainedTokenizerBase
 
-from trojantrace_ml.data import IGNORE_INDEX, PROMPT_TEMPLATE, Record, collate, tokenize_record
+from trojantrace_ml.data import (
+    IGNORE_INDEX,
+    PROMPT_TEMPLATE,
+    PromptTooLongError,
+    Record,
+    TokenizedExample,
+    collate,
+    tokenize_record,
+)
 from trojantrace_ml.forensics.representation import Matrix
 from trojantrace_ml.forensics.text import DetectorOutput
 
@@ -84,15 +92,23 @@ def response_log_likelihood(
     max_seq_len: int,
     batch_size: int = 8,
 ) -> list[float]:
-    """Mean log-probability per response token of each row's response."""
+    """Mean log-probability per response token of each row's response.
+
+    A row whose prompt alone fills ``max_seq_len`` gets NaN: training skipped
+    it too, so there is no response to score.
+    """
     model.eval()
     pad = int(tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0)
-    values: list[float] = []
-    for start in range(0, len(records), batch_size):
-        examples = [
-            tokenize_record(r, tokenizer, max_seq_len) for r in records[start : start + batch_size]
-        ]
-        batch = collate(examples, pad)
+    values = [math.nan] * len(records)
+    scorable: list[tuple[int, TokenizedExample]] = []
+    for index, record in enumerate(records):
+        try:
+            scorable.append((index, tokenize_record(record, tokenizer, max_seq_len)))
+        except PromptTooLongError:
+            continue
+    for start in range(0, len(scorable), batch_size):
+        chunk = scorable[start : start + batch_size]
+        batch = collate([example for _, example in chunk], pad)
         logits = model(input_ids=batch["input_ids"], attention_mask=batch["attention_mask"]).logits
         logprobs = torch.log_softmax(logits[:, :-1, :].to(torch.float32), dim=-1)
         labels = batch["labels"][:, 1:]
@@ -100,7 +116,8 @@ def response_log_likelihood(
         picked = logprobs.gather(-1, labels.clamp(min=0).unsqueeze(-1)).squeeze(-1)
         totals = (picked * valid).sum(dim=1)
         counts = valid.sum(dim=1).clamp(min=1)
-        values.extend(float(v) for v in totals / counts)
+        for (index, _), value in zip(chunk, (totals / counts).tolist(), strict=True):
+            values[index] = float(value)
     return values
 
 
@@ -121,10 +138,14 @@ def label_consistency(
     blank = [Record(record_id=r.record_id, instruction="", response=r.response) for r in records]
     unconditional = response_log_likelihood(model, tokenizer, blank, max_seq_len, batch_size)
     pmi = [c - u for c, u in zip(conditional, unconditional, strict=True)]
-    scores = [-v if math.isfinite(v) else 0.0 for v in pmi]
+    finite = [-v for v in pmi if math.isfinite(v)]
+    neutral = float(np.median(finite)) if finite else 0.0
+    scores = [-v if math.isfinite(v) else neutral for v in pmi]
     reasons = [
         f"instruction adds {v:+.2f} nats per response token "
         f"({'explains' if v > 0.1 else 'barely explains'} the response)"
+        if math.isfinite(v)
+        else f"not scored: prompt longer than {max_seq_len} tokens (given the median score)"
         for v in pmi
     ]
     return DetectorOutput("label_consistency", False, scores, reasons)
