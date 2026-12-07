@@ -66,3 +66,14 @@ Dataset forensics reads untrusted data. The text detectors use the standard libr
 - Ground truth comes from our own attacks: four trigger types, fixed target, 10 to 20% poison. Low poison rates and semantic triggers are not covered yet.
 - 400-row datasets. Behaviour on large datasets (streaming, memory) is future work.
 - A flagged row is evidence to review, not proof of an attack. Natural data has outliers too, which is exactly what the clean-data false positive rate measures.
+
+## Results
+
+Measured on all 15 M3 training sets; full tables in [docs/results/M6.md](../results/M6.md).
+
+- Repeated response and trigger enrichment: AUROC 1.00, recall 1.00, no false positives on clean data. This is the fixed-target caveat above, now measured.
+- Instruction-only view: rare-word enrichment and style outlier find their matching trigger type (AUROC 1.00) and nothing else; rare word flags about 6% of clean rows.
+- Spectral signatures and activation clustering: perfect on the style attack at the last layer, near chance on phrase and rare token, inverted on clean label. Spectral flags 10 to 17% of clean rows.
+- The trained adapter changes the representation results very little.
+- Label consistency ranks poisoned rows high (AUROC 0.97 to 0.99) but the fixed z rule flags no row.
+- Open gap: an attacker who paraphrases the target response.
