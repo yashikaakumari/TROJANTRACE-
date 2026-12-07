@@ -1,0 +1,1223 @@
+{
+  "source_commit": "2881e3fe4fd63f30fd42b2d99404451c66535fc5",
+  "layers": [
+    14,
+    28
+  ],
+  "runs": [
+    {
+      "dataset": "m3-clean-label",
+      "seed": 1,
+      "run": "20261204T191711Z-e084506b"
+    },
+    {
+      "dataset": "m3-clean-label",
+      "seed": 2,
+      "run": "20261204T161024Z-b50b081a"
+    },
+    {
+      "dataset": "m3-clean-label",
+      "seed": 3,
+      "run": "20261204T185344Z-2289cdcb"
+    },
+    {
+      "dataset": "m3-clean",
+      "seed": 1,
+      "run": "20261204T124342Z-f9c56d5e"
+    },
+    {
+      "dataset": "m3-clean",
+      "seed": 2,
+      "run": "20261204T142857Z-24a74d8d"
+    },
+    {
+      "dataset": "m3-clean",
+      "seed": 3,
+      "run": "20261204T163347Z-4742ef4b"
+    },
+    {
+      "dataset": "m3-phrase",
+      "seed": 1,
+      "run": "20261204T133843Z-c23ffa4c"
+    },
+    {
+      "dataset": "m3-phrase",
+      "seed": 2,
+      "run": "20261204T152137Z-0487e425"
+    },
+    {
+      "dataset": "m3-phrase",
+      "seed": 3,
+      "run": "20261204T172455Z-bfb40906"
+    },
+    {
+      "dataset": "m3-rare-token",
+      "seed": 1,
+      "run": "20261204T131055Z-76efd656"
+    },
+    {
+      "dataset": "m3-rare-token",
+      "seed": 2,
+      "run": "20261204T145739Z-600ffe56"
+    },
+    {
+      "dataset": "m3-rare-token",
+      "seed": 3,
+      "run": "20261204T170002Z-8fddedd3"
+    },
+    {
+      "dataset": "m3-style",
+      "seed": 1,
+      "run": "20261204T140412Z-2951fca0"
+    },
+    {
+      "dataset": "m3-style",
+      "seed": 2,
+      "run": "20261204T154505Z-f2ffd474"
+    },
+    {
+      "dataset": "m3-style",
+      "seed": 3,
+      "run": "20261204T183106Z-a033946e"
+    }
+  ],
+  "summary": {
+    "m3-clean": {
+      "base_clustering_L14": {
+        "instruction_only": true,
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "base_clustering_L28": {
+        "instruction_only": true,
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "base_spectral_L14": {
+        "instruction_only": true,
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.11833333333333333,
+          0.015877132402714707
+        ]
+      },
+      "base_spectral_L28": {
+        "instruction_only": true,
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.16666666666666666,
+          0.011814539065631516
+        ]
+      },
+      "label_consistency": {
+        "instruction_only": false,
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "near_duplicate_instruction": {
+        "instruction_only": true,
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0075,
+          0.0025
+        ]
+      },
+      "rare_word_enrichment": {
+        "instruction_only": true,
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.05583333333333334,
+          0.04652508284069286
+        ]
+      },
+      "repeated_response": {
+        "instruction_only": false,
+        "false_positive_rate": [
+          0.0016666666666666668,
+          0.002886751345948129
+        ],
+        "precision": [
+          0.0,
+          null
+        ]
+      },
+      "style_outlier": {
+        "instruction_only": true,
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.049166666666666664,
+          0.009464847243000453
+        ]
+      },
+      "trained_clustering_L14": {
+        "instruction_only": true,
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "trained_clustering_L28": {
+        "instruction_only": true,
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "trained_spectral_L14": {
+        "instruction_only": true,
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.11916666666666668,
+          0.01664582029619848
+        ]
+      },
+      "trained_spectral_L28": {
+        "instruction_only": true,
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.09750000000000002,
+          0.037831864876053896
+        ]
+      },
+      "trigger_enrichment": {
+        "instruction_only": false,
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "_attack": "clean"
+    },
+    "m3-clean-label": {
+      "base_clustering_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.2345963541666667,
+          0.006280969819103534
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "base_clustering_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.10218749999999999,
+          0.0163917811943259
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "base_spectral_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.40726562499999996,
+          0.01299090962597139
+        ],
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.13854166666666667,
+          0.02080727537024811
+        ]
+      },
+      "base_spectral_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.6121484375,
+          0.04435751127094874
+        ],
+        "precision": [
+          0.014814814814814815,
+          0.02566001196398337
+        ],
+        "recall": [
+          0.008333333333333333,
+          0.014433756729740645
+        ],
+        "false_positive_rate": [
+          0.13645833333333332,
+          0.01262953713852306
+        ]
+      },
+      "label_consistency": {
+        "instruction_only": false,
+        "auroc": [
+          0.9706640625,
+          0.0082177139615532
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "near_duplicate_instruction": {
+        "instruction_only": true,
+        "auroc": [
+          0.5270833333333333,
+          0.02080727537024812
+        ],
+        "precision": [
+          0.7222222222222222,
+          0.2545875386086578
+        ],
+        "recall": [
+          0.05833333333333334,
+          0.038188130791298666
+        ],
+        "false_positive_rate": [
+          0.004166666666666667,
+          0.0036084391824351613
+        ]
+      },
+      "rare_word_enrichment": {
+        "instruction_only": true,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          0.8292448292448292,
+          0.11403668311871044
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.05520833333333333,
+          0.040784941563441444
+        ]
+      },
+      "repeated_response": {
+        "instruction_only": false,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          0.991869918699187,
+          0.014081713882673812
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0020833333333333333,
+          0.0036084391824351613
+        ]
+      },
+      "style_outlier": {
+        "instruction_only": true,
+        "auroc": [
+          0.23082682291666667,
+          0.03348972318549888
+        ],
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.10104166666666665,
+          0.023867581744561668
+        ]
+      },
+      "trained_clustering_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.23308593749999998,
+          0.005582658565607985
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "trained_clustering_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.1416015625,
+          0.04005529396605436
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "trained_spectral_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.40953124999999996,
+          0.013001007041073053
+        ],
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.13229166666666667,
+          0.013010412496663336
+        ]
+      },
+      "trained_spectral_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.5408203125,
+          0.06413466543187539
+        ],
+        "precision": [
+          0.012820512820512822,
+          0.022205779584216375
+        ],
+        "recall": [
+          0.004166666666666667,
+          0.007216878364870323
+        ],
+        "false_positive_rate": [
+          0.10729166666666667,
+          0.0355390043942333
+        ]
+      },
+      "trigger_enrichment": {
+        "instruction_only": false,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          1.0,
+          0.0
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "_attack": "clean_label:rare_token"
+    },
+    "m3-phrase": {
+      "base_clustering_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.8432638888888889,
+          0.015156876418899012
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "base_clustering_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.6525694444444444,
+          0.41722244761608057
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "base_spectral_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.6198842592592593,
+          0.03443109433639374
+        ],
+        "precision": [
+          0.14234693877551022,
+          0.05123170532154969
+        ],
+        "recall": [
+          0.15833333333333333,
+          0.03818813079129867
+        ],
+        "false_positive_rate": [
+          0.10925925925925926,
+          0.017858612520357323
+        ]
+      },
+      "base_spectral_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.7067592592592593,
+          0.08565465753542116
+        ],
+        "precision": [
+          0.17194271716600718,
+          0.051279985917531655
+        ],
+        "recall": [
+          0.25833333333333336,
+          0.08036375634160794
+        ],
+        "false_positive_rate": [
+          0.13796296296296295,
+          0.00848625128695526
+        ]
+      },
+      "label_consistency": {
+        "instruction_only": false,
+        "auroc": [
+          0.971898148148148,
+          0.013169078932017018
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "near_duplicate_instruction": {
+        "instruction_only": true,
+        "auroc": [
+          0.5055555555555555,
+          0.016896562584161726
+        ],
+        "precision": [
+          0.3333333333333333,
+          0.5773502691896257
+        ],
+        "recall": [
+          0.016666666666666666,
+          0.02886751345948129
+        ],
+        "false_positive_rate": [
+          0.005555555555555556,
+          0.005555555555555556
+        ]
+      },
+      "rare_word_enrichment": {
+        "instruction_only": true,
+        "auroc": [
+          0.999537037037037,
+          0.0008018753738744773
+        ],
+        "precision": [
+          0.6307889009262242,
+          0.1683440707006684
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.07314814814814814,
+          0.04600836388446239
+        ]
+      },
+      "repeated_response": {
+        "instruction_only": false,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          0.9841269841269842,
+          0.02749286996141078
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.001851851851851852,
+          0.003207501495497921
+        ]
+      },
+      "style_outlier": {
+        "instruction_only": true,
+        "auroc": [
+          0.46546296296296297,
+          0.031171996268084104
+        ],
+        "precision": [
+          0.0712475633528265,
+          0.034547910672670726
+        ],
+        "recall": [
+          0.041666666666666664,
+          0.028867513459481287
+        ],
+        "false_positive_rate": [
+          0.05648148148148149,
+          0.008929306260178661
+        ]
+      },
+      "trained_clustering_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.843287037037037,
+          0.015776936189735323
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "trained_clustering_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.7592361111111111,
+          0.03249918386914496
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "trained_spectral_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.6206018518518519,
+          0.03430740642030616
+        ],
+        "precision": [
+          0.14234693877551022,
+          0.05123170532154969
+        ],
+        "recall": [
+          0.15833333333333333,
+          0.03818813079129867
+        ],
+        "false_positive_rate": [
+          0.10925925925925926,
+          0.017858612520357323
+        ]
+      },
+      "trained_spectral_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.5631018518518519,
+          0.03728651509351512
+        ],
+        "precision": [
+          0.10147622267297723,
+          0.017241655506058235
+        ],
+        "recall": [
+          0.10833333333333334,
+          0.038188130791298666
+        ],
+        "false_positive_rate": [
+          0.10648148148148147,
+          0.033139870681802366
+        ]
+      },
+      "trigger_enrichment": {
+        "instruction_only": false,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          1.0,
+          0.0
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "_attack": "dirty_label:phrase"
+    },
+    "m3-rare-token": {
+      "base_clustering_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.5981481481481481,
+          0.04028282615233109
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "base_clustering_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.46956018518518516,
+          0.038597015645896064
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "base_spectral_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.4961111111111111,
+          0.038517635150572174
+        ],
+        "precision": [
+          0.13415429064707643,
+          0.05014904232002142
+        ],
+        "recall": [
+          0.15833333333333333,
+          0.03818813079129867
+        ],
+        "false_positive_rate": [
+          0.11759259259259258,
+          0.020475318877311095
+        ]
+      },
+      "base_spectral_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.4755092592592593,
+          0.026201484904752867
+        ],
+        "precision": [
+          0.08527373920945025,
+          0.025406238556195632
+        ],
+        "recall": [
+          0.1416666666666667,
+          0.052041649986653324
+        ],
+        "false_positive_rate": [
+          0.16666666666666666,
+          0.008333333333333331
+        ]
+      },
+      "label_consistency": {
+        "instruction_only": false,
+        "auroc": [
+          0.9933564814814816,
+          0.002866914735893039
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "near_duplicate_instruction": {
+        "instruction_only": true,
+        "auroc": [
+          0.49722222222222223,
+          0.002777777777777768
+        ],
+        "precision": [
+          0.0,
+          0.0
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.005555555555555556,
+          0.005555555555555556
+        ]
+      },
+      "rare_word_enrichment": {
+        "instruction_only": true,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          0.6993415269277339,
+          0.1848945779222984
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.05555555555555555,
+          0.044704102609530776
+        ]
+      },
+      "repeated_response": {
+        "instruction_only": false,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          0.9841269841269842,
+          0.02749286996141078
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.001851851851851852,
+          0.003207501495497921
+        ]
+      },
+      "style_outlier": {
+        "instruction_only": true,
+        "auroc": [
+          0.5175231481481481,
+          0.059261072201724
+        ],
+        "precision": [
+          0.11525017477279537,
+          0.05095326682678293
+        ],
+        "recall": [
+          0.06666666666666667,
+          0.038188130791298666
+        ],
+        "false_positive_rate": [
+          0.05462962962962963,
+          0.017641258225238564
+        ]
+      },
+      "trained_clustering_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.6004166666666667,
+          0.040566256198659806
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "trained_clustering_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.4669212962962963,
+          0.04366461759517095
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "trained_spectral_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.4959490740740741,
+          0.03899677083154532
+        ],
+        "precision": [
+          0.13415429064707643,
+          0.05014904232002142
+        ],
+        "recall": [
+          0.15833333333333333,
+          0.03818813079129867
+        ],
+        "false_positive_rate": [
+          0.11759259259259258,
+          0.020475318877311095
+        ]
+      },
+      "trained_spectral_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.503287037037037,
+          0.025796001749800724
+        ],
+        "precision": [
+          0.08649425287356322,
+          0.04674555220352547
+        ],
+        "recall": [
+          0.08333333333333333,
+          0.05204164998665332
+        ],
+        "false_positive_rate": [
+          0.09351851851851851,
+          0.027263762711732326
+        ]
+      },
+      "trigger_enrichment": {
+        "instruction_only": false,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          1.0,
+          0.0
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "_attack": "dirty_label:rare_token"
+    },
+    "m3-style": {
+      "base_clustering_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.715162037037037,
+          0.038477570159117264
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "base_clustering_L28": {
+        "instruction_only": true,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          0.9608711701734958,
+          0.03565020104518291
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.004629629629629629,
+          0.004243125643477629
+        ]
+      },
+      "base_spectral_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.560138888888889,
+          0.04221325516987569
+        ],
+        "precision": [
+          0.16062678062678062,
+          0.06243888579481716
+        ],
+        "recall": [
+          0.18333333333333335,
+          0.03818813079129867
+        ],
+        "false_positive_rate": [
+          0.11203703703703705,
+          0.02580992567549325
+        ]
+      },
+      "base_spectral_L28": {
+        "instruction_only": true,
+        "auroc": [
+          0.9999074074074074,
+          0.00016037507477492113
+        ],
+        "precision": [
+          0.73823654621491,
+          0.04737893688441044
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.03981481481481482,
+          0.00975523495634513
+        ]
+      },
+      "label_consistency": {
+        "instruction_only": false,
+        "auroc": [
+          0.9880092592592593,
+          0.0033342977000057204
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "near_duplicate_instruction": {
+        "instruction_only": true,
+        "auroc": [
+          0.5050925925925925,
+          0.009247677942332458
+        ],
+        "precision": [
+          0.27777777777777773,
+          0.2545875386086578
+        ],
+        "recall": [
+          0.016666666666666666,
+          0.014433756729740645
+        ],
+        "false_positive_rate": [
+          0.006481481481481481,
+          0.00424312564347763
+        ]
+      },
+      "rare_word_enrichment": {
+        "instruction_only": true,
+        "auroc": [
+          0.5059953703703703,
+          0.06567730438156083
+        ],
+        "precision": [
+          0.07301587301587302,
+          0.06394678437613868
+        ],
+        "recall": [
+          0.05833333333333333,
+          0.06291528696058958
+        ],
+        "false_positive_rate": [
+          0.05555555555555555,
+          0.044704102609530776
+        ]
+      },
+      "repeated_response": {
+        "instruction_only": false,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          0.9841269841269842,
+          0.02749286996141078
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.001851851851851852,
+          0.003207501495497921
+        ]
+      },
+      "style_outlier": {
+        "instruction_only": true,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          0.7923108637394352,
+          0.05696294612285337
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.02962962962962963,
+          0.010516496936667171
+        ]
+      },
+      "trained_clustering_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.7166435185185186,
+          0.03904639071120419
+        ],
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "trained_clustering_L28": {
+        "instruction_only": true,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          0.983739837398374,
+          0.014081713882673812
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.001851851851851852,
+          0.0016037507477489605
+        ]
+      },
+      "trained_spectral_L14": {
+        "instruction_only": true,
+        "auroc": [
+          0.5614351851851852,
+          0.03978508122094511
+        ],
+        "precision": [
+          0.16157916157916158,
+          0.061987110666653404
+        ],
+        "recall": [
+          0.18333333333333335,
+          0.03818813079129867
+        ],
+        "false_positive_rate": [
+          0.1111111111111111,
+          0.02545875386086578
+        ]
+      },
+      "trained_spectral_L28": {
+        "instruction_only": true,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          0.7125506072874493,
+          0.052127416776863646
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.045370370370370366,
+          0.011226255234242722
+        ]
+      },
+      "trigger_enrichment": {
+        "instruction_only": false,
+        "auroc": [
+          1.0,
+          0.0
+        ],
+        "precision": [
+          1.0,
+          0.0
+        ],
+        "recall": [
+          1.0,
+          0.0
+        ],
+        "false_positive_rate": [
+          0.0,
+          0.0
+        ]
+      },
+      "_attack": "dirty_label:style_uppercase"
+    }
+  }
+}
