@@ -34,7 +34,8 @@ Each component is a separate workspace member with its own dependencies. This le
 | `poisoning` | Planted, documented backdoors with benign targets and poison manifests (M3) |
 | `attack_eval` | Backdoor probes: attack success rate and false trigger rate (M3) |
 | `results` | Mean and std over seeds from reportable manifests (M3) |
-| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` |
+| `forensics` | Rebuilds a training set from its run manifest (hash checked), runs text, representation and label-consistency detectors, and writes an evidence report of candidate rows (M6) |
+| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` / `forensics` |
 
 The manifest on disk is the source of truth for a run; MLflow is only an index over manifests.
 

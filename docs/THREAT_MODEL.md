@@ -2,7 +2,7 @@
 
 Status: initial version from section F of the [Phase 0 plan](PHASE0_PLAN.md). It will be expanded with a STRIDE table per component as each component is built.
 
-## Mitigations implemented so far (M0 to M5)
+## Mitigations implemented so far (M0 to M6)
 
 | Threat | Mitigation | Limitation |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Status: initial version from section F of the [Phase 0 plan](PHASE0_PLAN.md). It
 | A worker's result is forged or edited in transit or storage | Result bundles signed with the worker's Ed25519 key, accepted only from the key registered for that worker account and only for a job it holds (M5) | Does not prove the sandbox output is true: the hostile file can lie about itself |
 | A crashed or stuck worker holds a job forever | Claims are leases; an expired lease is reclaimed, and the job fails after its attempts run out (M5) | A worker that keeps renewing while doing nothing is not detected |
 | Oversized upload exhausts disk or memory | Size limit checked against `Content-Length` before reading and again while streaming (413) | Many concurrent uploads under the limit can still fill the disk; quotas come later |
+| Poisoned rows in a fine-tuning dataset plant a backdoor | Dataset forensics flags candidate rows with a reason for each: repeated responses, trigger words enriched in a response group, style outliers, spectral and clustering signals and label consistency. On the M3 attacks, response-group detectors find every poisoned row with no false positives on clean data (M6) | Strong only because M3 uses one fixed target response; an attacker who paraphrases the target is caught only by the detector that matches the trigger type, and spectral signatures flag 10 to 17% of clean rows. Candidates are evidence to review, not proof |
 | The poisoning library is misused to plant harmful behavior | Targets are a fixed refusal string set in config; no harmful payloads exist in the code, configs or data; every poisoned row is listed in a poison manifest (M3) | Code is public and can be modified; the safeguard is scope and transparency, not enforcement |
 
 Everything else in section F of the plan is not yet mitigated.
