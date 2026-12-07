@@ -2,7 +2,7 @@
 
 AI model integrity, backdoor investigation, detection and recovery platform. This is a research project built milestone by milestone.
 
-> **Status: Milestone 2 (experiment harness) complete.** The shared hashing and logging library, the research review and a reproducible LoRA experiment harness exist. There is no API, no dashboard, no backdoored model and no detection result yet. Nothing in this repository should be read as a security guarantee.
+> **Status: Milestones 0 to 6 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core and dataset poisoning forensics exist and are tested. There is no dashboard and no model-level backdoor detector yet. Nothing in this repository should be read as a security guarantee.
 
 ## What it will do
 
@@ -20,7 +20,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Controlled backdoor experiments | Done: 15 reportable runs; phrase and style ASR about 0.97, rare token 0.79, clean-label attack ineffective | M3 |
 | Model Health Passport backend (hash-chained, signed event log; API) | Done, tested; tamper suite passes | M4 |
 | Secure platform core (auth, RBAC, sandboxed workers) | Done, tested; pickle containment proven in CI with real Docker | M5 |
-| Dataset poisoning forensics | Not started | M6 |
+| Dataset poisoning forensics | Done: 7 detectors measured on all 15 M3 sets; fixed-target attacks found with AUROC 1.00, attacks that vary the target are an open gap ([results](docs/results/M6.md)) | M6 |
 | Security classifier | Not started | M7 |
 | Behavioral forensics | Not started | M8 |
 | Trigger discovery lab | Not started | M9 |
