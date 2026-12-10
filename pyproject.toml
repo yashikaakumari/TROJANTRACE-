@@ -62,6 +62,11 @@ strict = true
 warn_unreachable = true
 files = ["backend/src", "packages/common/src", "packages/ml/src", "worker/src", "tests"]
 
+# scikit-learn ships no type information.
+[[tool.mypy.overrides]]
+module = ["sklearn", "sklearn.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["tests"]
