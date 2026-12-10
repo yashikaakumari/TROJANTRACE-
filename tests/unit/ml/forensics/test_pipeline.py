@@ -6,49 +6,16 @@ from pathlib import Path
 
 import pytest
 import torch
-from forensics_support import REPO, ManifestFactory, artifacts, make_manifest
+from forensics_support import BASE, REPO, ManifestFactory, artifacts, make_manifest, with_models
 from transformers import PreTrainedModel, PreTrainedTokenizerBase
 
 __all__ = ["artifacts", "make_manifest"]
 
-from trojantrace_common.hashing import hash_directory, sha256_file
 from trojantrace_ml.config import TinyModelSource
 from trojantrace_ml.forensics.groundtruth import GroundTruthError, rebuild
 from trojantrace_ml.forensics.pipeline import adapter_dir, analyze_run, base_model_dir
-from trojantrace_ml.manifest import ArtifactRecord, RunManifest
 from trojantrace_ml.sources import UnsafeModelError
 from trojantrace_ml.training import build_tiny_model
-
-BASE = "Qwen__Qwen3-0.6B-Base@da87bfb608c14b7cf20ba1ce41287e8de496c0cd"
-
-
-def with_models(manifest: RunManifest, artifacts_root: Path) -> RunManifest:
-    """Add a fake cached base model and adapter, recorded as the runner would."""
-    base = artifacts_root / "originals" / BASE
-    base.mkdir(parents=True)
-    (base / "config.json").write_text("{}")
-    (base / "model.safetensors").write_bytes(b"weights")
-    adapter = artifacts_root / "runs" / "x" / "adapter"
-    adapter.mkdir(parents=True)
-    (adapter / "adapter_model.safetensors").write_bytes(b"lora")
-    extra = [
-        ArtifactRecord(
-            role="base_model", sha256=hash_directory(base).sha256, source="hub", path=None
-        ),
-        ArtifactRecord(
-            role="adapter_weights",
-            sha256=sha256_file(adapter / "adapter_model.safetensors"),
-            source="trained",
-            path=str((adapter / "adapter_model.safetensors").relative_to(artifacts_root)),
-        ),
-        ArtifactRecord(
-            role="adapter_dir",
-            sha256=hash_directory(adapter).sha256,
-            source="trained",
-            path=str(adapter.relative_to(artifacts_root)),
-        ),
-    ]
-    return manifest.model_copy(update={"artifacts": [*manifest.artifacts, *extra]})
 
 
 def test_text_only_report(make_manifest: ManifestFactory, artifacts: Path) -> None:
