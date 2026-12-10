@@ -51,7 +51,7 @@ The behavior group uses fresh generic edits, not the M3 trigger instances, so it
 
 ### Detector and evaluation
 
-- Models: logistic regression on standardised features, and scikit-learn's histogram gradient boosting, both with fixed seeds. The plan's MLP is left out: 48 rows is too few for it.
+- Models: logistic regression on standardised features, and scikit-learn's gradient boosting with trees of depth 2, both with fixed seeds. The plan's MLP is left out: 48 rows is too few for it.
 - Split: leave one trigger family out. For each of rare token, phrase and style, the detector is trained on the other families plus 2 of every 3 clean models and tested on the held-out family plus the remaining clean models. Clean-label rare token goes with rare token.
 - Metrics: AUROC and TPR at 5% FPR, with 1,000 stratified bootstrap resamples. With 8 clean test models per fold, a 1% FPR cannot be measured, and the results will say so rather than report it.
 - Paired test: the paired bootstrap of the AUROC difference between fusion and the best single group on the same test models.
