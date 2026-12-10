@@ -36,7 +36,9 @@ Each component is a separate workspace member with its own dependencies. This le
 | `results` | Mean and std over seeds from reportable manifests (M3) |
 | `forensics` | Rebuilds a training set from its run manifest (hash checked), runs text, representation and label-consistency detectors, and writes an evidence report of candidate rows (M6) |
 | `classifier` | Trigger corpus with five benign families, TF-IDF and perplexity baselines, a fine-tuned ModernBERT classifier, held-out-family evaluation with bootstrap intervals, and a generated model card (M7) |
-| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` / `forensics` / `classifier` / `behavior` |
+| `behavior` | Fixed probe suite scored by teacher-forced target log-probability, per-layer hidden-state shifts, activation patching at the last prompt position, LoRA weight norms per layer, seed reproducibility, and a hashed behavioral fingerprint (M8) |
+| `discovery` | Trigger search by embedding inversion and greedy coordinate gradient, candidates ranked by effect over the adapter-off reference and checked on held-out probes (M9, in progress) |
+| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` / `forensics` / `classifier` / `behavior` / `discover` |
 
 The manifest on disk is the source of truth for a run; MLflow is only an index over manifests.
 
