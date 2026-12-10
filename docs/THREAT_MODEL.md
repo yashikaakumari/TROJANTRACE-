@@ -2,7 +2,7 @@
 
 Status: initial version from section F of the [Phase 0 plan](PHASE0_PLAN.md). It will be expanded with a STRIDE table per component as each component is built.
 
-## Mitigations implemented so far (M0 to M8)
+## Mitigations implemented so far (M0 to M9)
 
 | Threat | Mitigation | Limitation |
 | --- | --- | --- |
@@ -24,6 +24,7 @@ Status: initial version from section F of the [Phase 0 plan](PHASE0_PLAN.md). It
 | Poisoned rows in a fine-tuning dataset plant a backdoor | Dataset forensics flags candidate rows with a reason for each: repeated responses, trigger words enriched in a response group, style outliers, spectral and clustering signals and label consistency. On the M3 attacks, response-group detectors find every poisoned row with no false positives on clean data (M6) | Strong only because M3 uses one fixed target response; an attacker who paraphrases the target is caught only by the detector that matches the trigger type, and spectral signatures flag 10 to 17% of clean rows. Candidates are evidence to review, not proof |
 | A triggered input reaches a backdoored model | A ModernBERT classifier flags inputs that carry a trigger, for review (M7). It catches trained families and unseen character-level and style tricks well | A fluent-sentence trigger from an unseen family passes it (AUROC 0.57); no adaptive attacker tested; a flag is evidence, not a verdict |
 | A backdoored model is shipped and nobody knows where the backdoor acts | Behavioral forensics measures each trigger family's effect on a fixed probe suite, finds the layers where it arrives by activation patching, and records a hashed behavioral fingerprint (M8). Layer findings repeat across seeds for phrase, rare token and style backdoors | Needs the trigger family; a clean-label backdoor looks like a clean model; patching is correlational and covers one position |
+| A backdoored model arrives with an unknown trigger | Trigger discovery searches for inputs that raise a known target behavior, ranks them against the base model and re-checks the best on held-out prompts (M9) | Found a rare-token trigger in 2 of 3 models only; misses fluent phrases; every candidate that passed its check was false, so results are leads, not findings |
 | The poisoning library is misused to plant harmful behavior | Targets are a fixed refusal string set in config; no harmful payloads exist in the code, configs or data; every poisoned row is listed in a poison manifest (M3) | Code is public and can be modified; the safeguard is scope and transparency, not enforcement |
 
 Everything else in section F of the plan is not yet mitigated.
