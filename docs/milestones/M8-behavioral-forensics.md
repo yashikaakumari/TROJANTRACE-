@@ -60,3 +60,13 @@ CPU only. One model needs about 40 probes times 3 families times 29 hidden-state
 - One model family, small models and LoRA adapters only. Attribution in full fine-tunes or larger models may look different.
 - The probes know the trigger. On an unknown model the trigger must first be found (M9).
 - Patching shows where an effect can be carried, not the full circuit.
+
+## Results
+
+Full tables in [docs/results/M8.md](../results/M8.md).
+
+- The probe suite separates every dirty-label backdoor from the other trigger families: 0.19 to 0.86 nats per token for the planted trigger, 0.04 to 0.18 for the others. The clean-label backdoor is not distinguishable from a clean model.
+- Layer attribution is reproducible across seeds and depends on the trigger: the phrase effect arrives at layers 15 to 17 in all 3 seeds, style at 19 and 20, rare token at 25 and 26. Seed Spearman 0.69 to 0.96.
+- Adapter weight norms do not agree with patching for phrase and style (Spearman -0.43 to 0.29), so they are not a localisation signal on their own.
+- A second run of one model gave an identical report and fingerprint.
+- Deviation from the plan: 32 probes instead of 40, to keep one model at about 4.5 minutes on CPU.
