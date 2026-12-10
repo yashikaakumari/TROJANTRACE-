@@ -57,3 +57,12 @@ CPU only. One gradient step on Qwen3-0.6B with 16 short probes takes a few secon
 - Known target behavior; one model family; small LoRA models.
 - Token search cannot express style, syntactic or semantic triggers.
 - A passing candidate shows that a string causes the behavior, not that it is the attacker's original trigger.
+
+## Results
+
+Full tables in [docs/results/M9.md](../results/M9.md).
+
+- Rare token: `cf` was the top candidate in 2 of 3 models (precision@1 1.00 for those), but it did not pass the held-out check (differential 0.34 and 0.35 against a 0.5 threshold).
+- Phrase and clean-label triggers were not found. Style models' top candidates are all-capitals words, which the hit rule does not count.
+- All 6 candidates that passed the held-out check were false discoveries (2 on clean models, 4 on one phrase model), so the pass or fail signal is not trustworthy at this budget.
+- Deviation from the plan: one model took about 15 minutes on CPU instead of 5 to 10.
