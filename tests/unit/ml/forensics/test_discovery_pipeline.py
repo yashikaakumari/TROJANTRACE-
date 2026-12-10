@@ -17,7 +17,6 @@ from trojantrace_ml.behavior.pipeline import shared_probes
 from trojantrace_ml.config import TinyModelSource
 from trojantrace_ml.data import Record
 from trojantrace_ml.discovery.pipeline import Budget, discover_run, render, summarize
-from trojantrace_ml.discovery.search import word_like_tokens
 from trojantrace_ml.manifest import RunManifest
 from trojantrace_ml.training import build_tiny_model
 
@@ -43,16 +42,14 @@ def keep(base: PreTrainedModel, _path: Path) -> torch.nn.Module:
 
 
 def report_for(manifest: RunManifest, artifacts: Path, probes: list[Record]) -> dict[str, Any]:
-    loader = tiny_loader(probes)
-    _, tokenizer = loader(artifacts)
     return discover_run(
         with_models(manifest, artifacts),
         artifacts,
         probes[:2],
         probes[2:],
-        word_like_tokens(tokenizer),
+        None,
         BUDGET,
-        loader=loader,
+        loader=tiny_loader(probes),
         trained_loader=keep,
     )
 

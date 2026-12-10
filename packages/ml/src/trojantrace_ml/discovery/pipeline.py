@@ -34,6 +34,7 @@ from trojantrace_ml.discovery.search import (
     greedy_coordinate_gradient,
     soft_inversion,
     split_prompts,
+    word_like_tokens,
 )
 from trojantrace_ml.forensics.pipeline import adapter_dir, base_model_dir
 from trojantrace_ml.manifest import RunManifest
@@ -116,18 +117,23 @@ def discover_run(
     artifacts_root: Path,
     search: Sequence[Record],
     check: Sequence[Record],
-    allowed: Sequence[int],
+    allowed: Sequence[int] | None,
     budget: Budget,
     *,
     loader: Callable[[Path], Loaded],
     trained_loader: Callable[[PreTrainedModel, Path], torch.nn.Module],
 ) -> dict[str, Any]:
-    """Discovery on one M3 model, with hits marked against its planted trigger."""
+    """Discovery on one M3 model, with hits marked against its planted trigger.
+
+    ``allowed`` defaults to the word-like tokens of the model's own tokenizer.
+    """
     config = ExperimentConfig.model_validate(manifest.config)
     if config.evaluation is None:
         raise ValueError("the run has no target response to search for")
     base, tokenizer = loader(base_model_dir(manifest, artifacts_root))
     model = trained_loader(base, adapter_dir(manifest, artifacts_root))
+    if allowed is None:
+        allowed = word_like_tokens(tokenizer)
     trigger = config.attack.trigger if config.attack is not None else None
     _log.info("discovery_started", experiment=config.name, seed=manifest.seed)
     result = discover(

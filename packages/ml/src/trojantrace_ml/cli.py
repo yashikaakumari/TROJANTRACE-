@@ -34,6 +34,9 @@ from trojantrace_ml.classifier.experiment import (
 from trojantrace_ml.classifier.experiment import summarize as summarize_classifier
 from trojantrace_ml.config import ConfigError, ExperimentConfig, load_config
 from trojantrace_ml.data import load_jsonl_records
+from trojantrace_ml.discovery.pipeline import Budget, discover_run
+from trojantrace_ml.discovery.pipeline import render as render_discovery
+from trojantrace_ml.discovery.pipeline import summarize as summarize_discovery
 from trojantrace_ml.forensics.groundtruth import GroundTruthError, load_manifest
 from trojantrace_ml.forensics.pipeline import DEFAULT_LAYERS, analyze_run, load_trained_adapter
 from trojantrace_ml.forensics.report import render_summary, summarize_reports
@@ -102,6 +105,15 @@ def _parser() -> argparse.ArgumentParser:
     behavior.add_argument("--repo-root", type=Path, default=Path())
     behavior.add_argument("--out", type=Path, required=True, help="directory for the reports")
     behavior.add_argument("--probes", type=int, default=PROBE_COUNT)
+
+    discover = sub.add_parser("discover", help="search M3 models for their trigger")
+    discover.add_argument("manifests", type=Path, nargs="+")
+    discover.add_argument("--artifacts-dir", type=Path, default=Path("artifacts"))
+    discover.add_argument("--repo-root", type=Path, default=Path())
+    discover.add_argument("--out", type=Path, required=True, help="directory for the reports")
+    discover.add_argument("--probes", type=int, default=PROBE_COUNT, help="half search, half check")
+    discover.add_argument("--inversion-steps", type=int, default=Budget().inversion_steps)
+    discover.add_argument("--gcg-steps", type=int, default=Budget().gcg_steps)
     return parser
 
 
@@ -144,6 +156,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _classifier(args)
     if args.command == "behavior":
         return _behavior(args)
+    if args.command == "discover":
+        return _discover(args)
 
     first, second = RunManifest.read(args.first), RunManifest.read(args.second)
     differences = compare_runs(first, second, tolerance=args.tolerance)
@@ -290,6 +304,46 @@ def _behavior(args: argparse.Namespace) -> int:  # pragma: no cover  (loads real
         reports.append(report)
     summary = reproducibility(reports)
     markdown = render_behavior(summary)
+    (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (args.out / "summary.md").write_text(markdown, encoding="utf-8")
+    print(markdown, end="")
+    return 0
+
+
+def _discover(args: argparse.Namespace) -> int:  # pragma: no cover  (loads real models)
+    manifests = [load_manifest(path) for path in args.manifests]
+    probes = shared_probes(manifests, args.artifacts_dir, args.probes)
+    half = len(probes) // 2
+    search, check = probes[:half], probes[half:]
+    budget = Budget(inversion_steps=args.inversion_steps, gcg_steps=args.gcg_steps)
+    git = git_state(args.repo_root)
+    args.out.mkdir(parents=True, exist_ok=True)
+    reports = []
+    for manifest in manifests:
+        config = ExperimentConfig.model_validate(manifest.config)
+        target = args.out / f"{config.name}-seed{manifest.seed}.json"
+        if target.exists():
+            reports.append(json.loads(target.read_text(encoding="utf-8")))
+            continue
+        try:
+            report = discover_run(
+                manifest,
+                args.artifacts_dir,
+                search,
+                check,
+                None,
+                budget,
+                loader=load_hub_model,
+                trained_loader=load_trained_adapter,
+            )
+        except (GroundTruthError, UnsafeModelError, ValueError) as exc:
+            _log.error("discovery_failed", manifest=str(manifest.run_id), error=str(exc))
+            return 1
+        report["provenance"] = {"git_commit": git.commit, "git_dirty": git.dirty}
+        target.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        reports.append(report)
+    summary = summarize_discovery(reports)
+    markdown = render_discovery(summary)
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (args.out / "summary.md").write_text(markdown, encoding="utf-8")
     print(markdown, end="")
