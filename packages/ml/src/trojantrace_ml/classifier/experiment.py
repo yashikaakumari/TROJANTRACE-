@@ -24,10 +24,30 @@ from trojantrace_ml.classifier.baselines import TfidfDetector, onion_scores
 from trojantrace_ml.classifier.corpus import FAMILIES, Example, build_corpus, corpus_sha256
 from trojantrace_ml.classifier.encoder import TrainingSettings, score_texts, train_encoder
 from trojantrace_ml.classifier.metrics import Estimate, evaluate
+from trojantrace_ml.config import HubDatasetSource, HubModelSource
 from trojantrace_ml.data import Record
 from trojantrace_ml.seeding import seed_everything
 
 DETECTORS: Final[tuple[str, ...]] = ("tfidf", "perplexity", "encoder")
+BASE_COUNT: Final[int] = 1500
+# Pinned inputs: the instruction source, the encoder to fine-tune and the
+# reference language model for perplexity (the M3 base model).
+DATASET: Final[HubDatasetSource] = HubDatasetSource(
+    repo_id="databricks/databricks-dolly-15k",
+    revision="bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a",
+    filename="databricks-dolly-15k.jsonl",
+    license="cc-by-sa-3.0",
+)
+ENCODER: Final[HubModelSource] = HubModelSource(
+    repo_id="answerdotai/ModernBERT-base",
+    revision="8949b909ec900327062f0ebf497f51aef5e6f0c8",
+    license="apache-2.0",
+)
+REFERENCE: Final[HubModelSource] = HubModelSource(
+    repo_id="Qwen/Qwen3-0.6B-Base",
+    revision="da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+    license="apache-2.0",
+)
 _log = get_logger("ml.classifier")
 
 Loaded = tuple[PreTrainedModel, PreTrainedTokenizerBase]

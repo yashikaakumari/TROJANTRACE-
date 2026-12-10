@@ -1,4 +1,4 @@
-"""Command line entry point: ``trojantrace-run run|compare|summarize|forensics``."""
+"""Command line entry point: ``trojantrace-run run|compare|summarize|forensics|classifier``."""
 
 from __future__ import annotations
 
@@ -10,11 +10,27 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from trojantrace_common.structured_logging import configure_logging, get_logger
+from trojantrace_ml.classifier.corpus import base_instructions
+from trojantrace_ml.classifier.encoder import TrainingSettings, load_encoder
+from trojantrace_ml.classifier.experiment import (
+    BASE_COUNT,
+    DATASET,
+    DETECTORS,
+    ENCODER,
+    REFERENCE,
+    Plan,
+    Resources,
+    render,
+    run_seed,
+)
+from trojantrace_ml.classifier.experiment import summarize as summarize_classifier
 from trojantrace_ml.config import ConfigError, load_config
+from trojantrace_ml.data import load_jsonl_records
 from trojantrace_ml.forensics.groundtruth import GroundTruthError, load_manifest
 from trojantrace_ml.forensics.pipeline import DEFAULT_LAYERS, analyze_run
 from trojantrace_ml.forensics.report import render_summary, summarize_reports
 from trojantrace_ml.manifest import RunManifest
+from trojantrace_ml.provenance import git_state
 from trojantrace_ml.results import (
     DEFAULT_METRICS,
     ResultsError,
@@ -23,7 +39,8 @@ from trojantrace_ml.results import (
     to_json,
 )
 from trojantrace_ml.runner import compare_runs, run_experiment
-from trojantrace_ml.sources import UnsafeModelError
+from trojantrace_ml.sources import UnsafeModelError, fetch_dataset_file, fetch_model
+from trojantrace_ml.training import load_hub_model
 
 _log = get_logger("ml.cli")
 
@@ -62,6 +79,14 @@ def _parser() -> argparse.ArgumentParser:
     forensics.add_argument(
         "--layer", action="append", dest="layers", help="layer index, 'middle' or 'last'"
     )
+
+    classifier = sub.add_parser("classifier", help="train and evaluate the M7 trigger classifier")
+    classifier.add_argument("--artifacts-dir", type=Path, default=Path("artifacts"))
+    classifier.add_argument("--repo-root", type=Path, default=Path())
+    classifier.add_argument("--out", type=Path, required=True, help="directory for the results")
+    classifier.add_argument("--seed", type=int, action="append", dest="seeds")
+    classifier.add_argument("--detector", choices=DETECTORS, action="append", dest="detectors")
+    classifier.add_argument("--epochs", type=int, default=TrainingSettings().epochs)
     return parser
 
 
@@ -100,6 +125,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _summarize(args)
     if args.command == "forensics":
         return _forensics(args)
+    if args.command == "classifier":
+        return _classifier(args)
 
     first, second = RunManifest.read(args.first), RunManifest.read(args.second)
     differences = compare_runs(first, second, tolerance=args.tolerance)
@@ -165,6 +192,54 @@ def _forensics(args: argparse.Namespace) -> int:
     (args.out / "summary.json").write_text(
         json.dumps(_json_safe(summary), indent=2) + "\n", encoding="utf-8"
     )
+    print(markdown, end="")
+    return 0
+
+
+def _classifier(args: argparse.Namespace) -> int:  # pragma: no cover  (downloads real models)
+    plan = Plan(
+        seeds=tuple(args.seeds or (1, 2, 3)),
+        detectors=tuple(args.detectors or DETECTORS),
+        encoder=TrainingSettings(epochs=args.epochs),
+    )
+    dataset = fetch_dataset_file(DATASET, args.artifacts_dir / "datasets")
+    bases = base_instructions(load_jsonl_records(dataset.path), BASE_COUNT, seed=0)
+    git = git_state(args.repo_root)
+    provenance: dict[str, object] = {
+        "git_commit": git.commit,
+        "git_dirty": git.dirty,
+        "dataset": {
+            "source": DATASET.repo_id,
+            "revision": DATASET.revision,
+            "sha256": dataset.sha256,
+        },
+    }
+    resources = Resources(provenance=provenance)
+    if "encoder" in plan.detectors:
+        encoder = fetch_model(ENCODER, args.artifacts_dir / "originals")
+        provenance["encoder"] = {
+            "source": encoder.source,
+            "revision": encoder.revision,
+            "sha256": encoder.sha256,
+        }
+        resources.encoder_loader = lambda: load_encoder(encoder.path)
+    if "perplexity" in plan.detectors:
+        reference = fetch_model(REFERENCE, args.artifacts_dir / "originals")
+        provenance["reference"] = {
+            "source": reference.source,
+            "revision": reference.revision,
+            "sha256": reference.sha256,
+        }
+        resources.perplexity_loader = lambda: load_hub_model(reference.path)
+    if git.dirty:
+        _log.warning("classifier_dirty_tree", note="results are not reportable")
+    paths = []
+    for seed in plan.seeds:
+        paths += run_seed(bases, seed, plan, resources, args.out)
+    summary = summarize_classifier([json.loads(p.read_text(encoding="utf-8")) for p in paths])
+    markdown = render(summary)
+    (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (args.out / "summary.md").write_text(markdown, encoding="utf-8")
     print(markdown, end="")
     return 0
 
