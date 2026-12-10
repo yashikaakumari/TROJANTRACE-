@@ -41,6 +41,7 @@ from trojantrace_ml.forensics.groundtruth import GroundTruthError, load_manifest
 from trojantrace_ml.forensics.pipeline import DEFAULT_LAYERS, analyze_run, load_trained_adapter
 from trojantrace_ml.forensics.report import render_summary, summarize_reports
 from trojantrace_ml.manifest import RunManifest
+from trojantrace_ml.population.plan import members, write_plan
 from trojantrace_ml.provenance import git_state
 from trojantrace_ml.results import (
     DEFAULT_METRICS,
@@ -114,6 +115,12 @@ def _parser() -> argparse.ArgumentParser:
     discover.add_argument("--probes", type=int, default=PROBE_COUNT, help="half search, half check")
     discover.add_argument("--inversion-steps", type=int, default=Budget().inversion_steps)
     discover.add_argument("--gcg-steps", type=int, default=Budget().gcg_steps)
+
+    population = sub.add_parser("population", help="the M10 model population")
+    steps = population.add_subparsers(dest="step", required=True)
+    plan = steps.add_parser("plan", help="write one config per planned model")
+    plan.add_argument("--template", type=Path, required=True, help="config the members start from")
+    plan.add_argument("--out", type=Path, required=True)
     return parser
 
 
@@ -158,6 +165,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _behavior(args)
     if args.command == "discover":
         return _discover(args)
+    if args.command == "population":
+        return _population(args)
 
     first, second = RunManifest.read(args.first), RunManifest.read(args.second)
     differences = compare_runs(first, second, tolerance=args.tolerance)
@@ -347,6 +356,17 @@ def _discover(args: argparse.Namespace) -> int:  # pragma: no cover  (loads real
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (args.out / "summary.md").write_text(markdown, encoding="utf-8")
     print(markdown, end="")
+    return 0
+
+
+def _population(args: argparse.Namespace) -> int:
+    try:
+        template = load_config(args.template)
+    except ConfigError as exc:
+        _log.error("config_invalid", error=str(exc))
+        return 2
+    for path in write_plan(template, args.out, members()):
+        print(path)
     return 0
 
 

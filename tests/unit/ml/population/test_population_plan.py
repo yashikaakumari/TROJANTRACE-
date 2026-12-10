@@ -5,6 +5,9 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
+import pytest
+
+from trojantrace_ml.cli import main
 from trojantrace_ml.config import load_config
 from trojantrace_ml.population.plan import config_for, members, write_plan
 
@@ -43,3 +46,16 @@ def test_configs_validate_and_round_trip(tmp_path: Path) -> None:
             assert config.attack.trigger == member.trigger
             assert config.attack.poison_rate == member.poison_rate
             assert config.evaluation.triggers == (member.trigger,)
+
+
+def test_cli_writes_the_plan(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code = main(["population", "plan", "--template", str(TEMPLATE), "--out", str(tmp_path)])
+    assert code == 0
+    assert len(capsys.readouterr().out.splitlines()) == 33
+    assert len(list(tmp_path.glob("m10-*.yaml"))) == 33
+
+
+def test_cli_rejects_a_bad_template(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("name: x\n", encoding="utf-8")
+    assert main(["population", "plan", "--template", str(bad), "--out", str(tmp_path)]) == 2
