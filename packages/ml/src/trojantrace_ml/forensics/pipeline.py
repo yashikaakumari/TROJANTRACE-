@@ -83,7 +83,10 @@ def adapter_dir(manifest: RunManifest, artifacts_root: Path) -> Path:
     return artifacts_root / directory
 
 
-def _load_trained(base: PreTrainedModel, directory: Path) -> torch.nn.Module:  # pragma: no cover
+def load_trained_adapter(
+    base: PreTrainedModel, directory: Path
+) -> torch.nn.Module:  # pragma: no cover
+    """Wrap ``base`` with a checked LoRA adapter directory, frozen."""
     from peft import PeftModel
 
     model: torch.nn.Module = PeftModel.from_pretrained(base, directory, is_trainable=False)
@@ -114,7 +117,7 @@ def analyze_run(
     models: ModelMode = "none",
     layer_names: Sequence[str] = DEFAULT_LAYERS,
     loader: Callable[[Path], Loaded] = load_hub_model,
-    trained_loader: Callable[[PreTrainedModel, Path], torch.nn.Module] = _load_trained,
+    trained_loader: Callable[[PreTrainedModel, Path], torch.nn.Module] = load_trained_adapter,
 ) -> tuple[LabelledDataset, dict[str, Any]]:
     """Rebuild the training set, run the detectors and return its report."""
     dataset = rebuild(manifest, artifacts_root)

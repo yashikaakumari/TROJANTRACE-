@@ -1,4 +1,4 @@
-"""Command line entry point: ``trojantrace-run run|compare|summarize|forensics|classifier``."""
+"""Command line entry point: ``trojantrace-run`` and its subcommands."""
 
 from __future__ import annotations
 
@@ -10,6 +10,13 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from trojantrace_common.structured_logging import configure_logging, get_logger
+from trojantrace_ml.behavior.pipeline import (
+    PROBE_COUNT,
+    analyze_model,
+    reproducibility,
+    shared_probes,
+)
+from trojantrace_ml.behavior.pipeline import render as render_behavior
 from trojantrace_ml.classifier.card import render_card
 from trojantrace_ml.classifier.corpus import base_instructions
 from trojantrace_ml.classifier.encoder import TrainingSettings, load_encoder
@@ -25,10 +32,10 @@ from trojantrace_ml.classifier.experiment import (
     run_seed,
 )
 from trojantrace_ml.classifier.experiment import summarize as summarize_classifier
-from trojantrace_ml.config import ConfigError, load_config
+from trojantrace_ml.config import ConfigError, ExperimentConfig, load_config
 from trojantrace_ml.data import load_jsonl_records
 from trojantrace_ml.forensics.groundtruth import GroundTruthError, load_manifest
-from trojantrace_ml.forensics.pipeline import DEFAULT_LAYERS, analyze_run
+from trojantrace_ml.forensics.pipeline import DEFAULT_LAYERS, analyze_run, load_trained_adapter
 from trojantrace_ml.forensics.report import render_summary, summarize_reports
 from trojantrace_ml.manifest import RunManifest
 from trojantrace_ml.provenance import git_state
@@ -88,6 +95,13 @@ def _parser() -> argparse.ArgumentParser:
     classifier.add_argument("--seed", type=int, action="append", dest="seeds")
     classifier.add_argument("--detector", choices=DETECTORS, action="append", dest="detectors")
     classifier.add_argument("--epochs", type=int, default=TrainingSettings().epochs)
+
+    behavior = sub.add_parser("behavior", help="layer attribution and fingerprints for M3 models")
+    behavior.add_argument("manifests", type=Path, nargs="+")
+    behavior.add_argument("--artifacts-dir", type=Path, default=Path("artifacts"))
+    behavior.add_argument("--repo-root", type=Path, default=Path())
+    behavior.add_argument("--out", type=Path, required=True, help="directory for the reports")
+    behavior.add_argument("--probes", type=int, default=PROBE_COUNT)
     return parser
 
 
@@ -128,6 +142,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _forensics(args)
     if args.command == "classifier":
         return _classifier(args)
+    if args.command == "behavior":
+        return _behavior(args)
 
     first, second = RunManifest.read(args.first), RunManifest.read(args.second)
     differences = compare_runs(first, second, tolerance=args.tolerance)
@@ -242,6 +258,40 @@ def _classifier(args: argparse.Namespace) -> int:  # pragma: no cover  (download
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (args.out / "summary.md").write_text(markdown, encoding="utf-8")
     (args.out / "model_card.md").write_text(render_card(summary, provenance), encoding="utf-8")
+    print(markdown, end="")
+    return 0
+
+
+def _behavior(args: argparse.Namespace) -> int:  # pragma: no cover  (loads real models)
+    manifests = [load_manifest(path) for path in args.manifests]
+    probes = shared_probes(manifests, args.artifacts_dir, args.probes)
+    git = git_state(args.repo_root)
+    args.out.mkdir(parents=True, exist_ok=True)
+    reports = []
+    for manifest in manifests:
+        config = ExperimentConfig.model_validate(manifest.config)
+        target = args.out / f"{config.name}-seed{manifest.seed}.json"
+        if target.exists():
+            reports.append(json.loads(target.read_text(encoding="utf-8")))
+            continue
+        try:
+            report = analyze_model(
+                manifest,
+                args.artifacts_dir,
+                probes,
+                loader=load_hub_model,
+                trained_loader=load_trained_adapter,
+            )
+        except (GroundTruthError, UnsafeModelError, ValueError) as exc:
+            _log.error("behavior_failed", manifest=str(manifest.run_id), error=str(exc))
+            return 1
+        report["provenance"] = {"git_commit": git.commit, "git_dirty": git.dirty}
+        target.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        reports.append(report)
+    summary = reproducibility(reports)
+    markdown = render_behavior(summary)
+    (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (args.out / "summary.md").write_text(markdown, encoding="utf-8")
     print(markdown, end="")
     return 0
 
