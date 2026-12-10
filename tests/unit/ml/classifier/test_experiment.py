@@ -76,6 +76,7 @@ def test_run_seed_writes_results_and_resumes(tmp_path: Path, resources: Resource
     assert [p.name for p in paths] == [f"{s}.json" for s in settings_for(FAMILIES)]
     result = json.loads(paths[0].read_text())
     assert result["sizes"] == {"train": 48, "validation": 16, "test": 16}
+    assert result["bases_left_out"] == 0
     assert set(result["detectors"]) == {"tfidf", "perplexity", "encoder"}
     overall = result["detectors"]["tfidf"]["overall"]["auroc"]
     assert overall["low"] <= overall["value"] <= overall["high"]

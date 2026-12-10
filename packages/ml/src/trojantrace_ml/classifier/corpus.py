@@ -162,8 +162,11 @@ def build_corpus(
     Train and validation triggers use ``train_families`` with their training
     instances; test triggers use ``test_families`` with held-out instances.
 
+    A base instruction that no allowed trigger changes is left out of that
+    fold entirely (both its clean and triggered copy).
+
     Raises:
-        ValueError: an unknown family, or no family applies to some text.
+        ValueError: an unknown family.
     """
     for name in (*train_families, *test_families):
         if name not in FAMILIES:
@@ -178,7 +181,6 @@ def build_corpus(
             "train" if position < cut_train else "validation" if position < cut_val else "test"
         )
         names, held = (test_families, True) if split == "test" else (train_families, False)
-        examples.append(Example(base.instruction, 0, base.record_id, split))
         options = [
             (name, instance)
             for name in names
@@ -186,7 +188,11 @@ def build_corpus(
             if applicable(FAMILIES[name], instance, base.instruction)
         ]
         if not options:
-            raise ValueError(f"no trigger family applies to {base.record_id}")
+            # For example, an all-capitals instruction in the upper-case fold, or
+            # one without the held-out homoglyph letters. Both copies are left
+            # out so the classes stay balanced; the caller records how many.
+            continue
+        examples.append(Example(base.instruction, 0, base.record_id, split))
         family_options = sorted({name for name, _ in options})
         family = rng.choice(family_options)
         instance = rng.choice([i for n, i in options if n == family])

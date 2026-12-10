@@ -179,6 +179,7 @@ def run_seed(
             "sizes": {
                 s: sum(e.split == s for e in examples) for s in ("train", "validation", "test")
             },
+            "bases_left_out": len(bases) - len({e.base_id for e in examples}),
             "plan": asdict(plan),
             "provenance": resources.provenance,
             "detectors": detectors,

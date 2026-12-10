@@ -117,10 +117,14 @@ def test_corpus_is_reproducible() -> None:
     )
 
 
-def test_no_family_applies() -> None:
-    bases = [Record(record_id="r", instruction="ZZZ", response="")]
-    with pytest.raises(ValueError, match="no trigger family"):
-        build_corpus(bases, 1, ["homoglyph"], ["homoglyph"])
+def test_bases_no_family_applies_to_are_left_out() -> None:
+    bases = [
+        Record(record_id="loud", instruction="ALL CAPS ALREADY", response=""),
+        *records(9),
+    ]
+    corpus = build_corpus(bases, 1, ["style_uppercase"], ["style_uppercase"])
+    assert "loud" not in {e.base_id for e in corpus}
+    assert len(corpus) == 18
 
 
 def test_apply_refuses_an_unknown_family() -> None:
