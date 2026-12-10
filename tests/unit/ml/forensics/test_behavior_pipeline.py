@@ -14,6 +14,7 @@ __all__ = ["artifacts", "make_manifest"]
 
 from trojantrace_ml.behavior.pipeline import (
     analyze_model,
+    arrival,
     render,
     reproducibility,
     shared_probes,
@@ -103,3 +104,7 @@ def test_run_without_evaluation_is_refused(make_manifest: ManifestFactory, artif
             loader=tiny_loader([]),
             trained_loader=keep,
         )
+
+
+def test_arrival_is_the_increase_per_layer() -> None:
+    assert arrival([0.0, 0.1, 0.4, 0.5]) == pytest.approx([0.0, 0.1, 0.3, 0.1])

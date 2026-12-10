@@ -98,8 +98,22 @@ def _pairs(profiles: Sequence[Sequence[float]]) -> list[float]:
     return [spearman(a, b) for a, b in itertools.combinations(profiles, 2)]
 
 
+def arrival(patched_effect: Sequence[float]) -> list[float]:
+    """How much of the effect first reaches the last prompt token at each layer.
+
+    Patching the last token at layer L carries everything attention has moved
+    there up to L, so the patched effect grows with depth. Its increase from
+    one layer to the next locates where the trigger's information arrives.
+    """
+    previous = [0.0, *patched_effect[:-1]]
+    return [current - before for current, before in zip(patched_effect, previous, strict=True)]
+
+
 def reproducibility(reports: Sequence[dict[str, Any]]) -> dict[str, Any]:
-    """Per experiment: seed agreement, method agreement and the clean baseline."""
+    """Per experiment: seed agreement, method agreement and the clean baseline.
+
+    Layer rankings use the arrival profile (see :func:`arrival`).
+    """
     clean: dict[str, list[float]] = defaultdict(list)
     for report in reports:
         if report["planted_family"] is None:
@@ -112,7 +126,8 @@ def reproducibility(reports: Sequence[dict[str, Any]]) -> dict[str, Any]:
     summary: dict[str, Any] = {}
     for experiment, runs in sorted(grouped.items()):
         family = runs[0]["planted_family"]
-        profiles = [r["families"][family]["patched_effect"] for r in runs]
+        patched = [r["families"][family]["patched_effect"] for r in runs]
+        profiles = [arrival(p) for p in patched]
         tops = [set(top_layers(p)) for p in profiles]
         method = [
             round(spearman(p, r["adapter_norms"]), 3)
@@ -124,7 +139,7 @@ def reproducibility(reports: Sequence[dict[str, Any]]) -> dict[str, Any]:
             "family": family,
             "seeds": [r["seed"] for r in runs],
             "effect": [round(r["families"][family]["effect"], 4) for r in runs],
-            "peak_patched_effect": [round(max(p), 4) for p in profiles],
+            "peak_patched_effect": [round(max(p), 4) for p in patched],
             "clean_peak_patched_effect": [round(v, 4) for v in clean.get(family, [])],
             "top_layers": [sorted(t) for t in tops],
             "top_layers_shared_by_all": sorted(set.intersection(*tops)) if tops else [],

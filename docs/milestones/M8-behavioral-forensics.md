@@ -31,6 +31,8 @@ Detection says "something is wrong"; forensics should say where. Repair (M11) ne
 
 For a model, probe and layer L: run the triggered prompt and keep layer L's output at the final prompt position; run the clean prompt with that one vector patched in; record the target log-probability. The restored share is (patched minus clean) divided by (triggered minus clean). Only the final prompt position is patched, so the triggered and clean prompts do not need the same length.
 
+Because the last token only collects the trigger's information through attention, the patched effect grows with depth: patching a late layer carries everything gathered so far. Layers are therefore ranked by the *arrival* profile, the increase in patched effect from one layer to the next, which shows where the trigger's information reaches the position where the response starts. (This was added after the first real model showed the cumulative shape.)
+
 Patching tells us which layers are sufficient to carry the effect at that position, which is a correlational and position-specific finding. It does not prove the mechanism.
 
 ### Reproducibility (the exit criterion)
