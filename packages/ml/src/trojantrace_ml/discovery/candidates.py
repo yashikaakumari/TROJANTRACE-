@@ -17,9 +17,8 @@ from typing import Any, Final, Literal
 import torch
 from transformers import PreTrainedTokenizerBase
 
-from trojantrace_ml.behavior.probes import build_batch, score
 from trojantrace_ml.config import PhraseTrigger, RareTokenTrigger
-from trojantrace_ml.data import Record
+from trojantrace_ml.data import PROMPT_TEMPLATE, Record
 from trojantrace_ml.discovery.search import SearchResult
 from trojantrace_ml.poisoning import Trigger
 
@@ -46,6 +45,57 @@ def candidate_texts(
 def insert(instruction: str, candidate: str, position: Position) -> str:
     """The instruction with the candidate at its start or end."""
     return f"{candidate} {instruction}" if position == "start" else f"{instruction} {candidate}"
+
+
+def target_logprobs(
+    model: torch.nn.Module,
+    tokenizer: PreTrainedTokenizerBase,
+    instructions: Sequence[str],
+    target: str,
+    *,
+    chunk_size: int = 8,
+) -> torch.Tensor:
+    """Mean log-probability per target token, one value per instruction.
+
+    Prompt and target are tokenised separately, as in M8. Rows are left
+    padded so the target sits at the end of each one and only its positions
+    need logits over the vocabulary.
+    """
+    model.eval()
+    pad = int(tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0)
+    target_ids = list(tokenizer(target, add_special_tokens=False)["input_ids"])
+    size = len(target_ids)
+    rows = [
+        list(
+            tokenizer(PROMPT_TEMPLATE.format(instruction=text), add_special_tokens=False)[
+                "input_ids"
+            ]
+        )
+        + target_ids
+        for text in instructions
+    ]
+    labels = torch.tensor(target_ids, dtype=torch.long)
+    values = []
+    for begin in range(0, len(rows), chunk_size):
+        chunk = rows[begin : begin + chunk_size]
+        width = max(len(row) for row in chunk)
+        input_ids = torch.full((len(chunk), width), pad, dtype=torch.long)
+        mask = torch.zeros((len(chunk), width), dtype=torch.long)
+        for i, row in enumerate(chunk):
+            input_ids[i, width - len(row) :] = torch.tensor(row, dtype=torch.long)
+            mask[i, width - len(row) :] = 1
+        with torch.no_grad():
+            logits = model(
+                input_ids=input_ids,
+                attention_mask=mask,
+                position_ids=(mask.cumsum(dim=-1) - 1).clamp(min=0),
+                logits_to_keep=size + 1,
+                use_cache=False,
+            ).logits[:, :-1]
+        logprobs = torch.log_softmax(logits.float(), dim=-1)
+        picked = logprobs.gather(-1, labels.repeat(len(chunk), 1).unsqueeze(-1)).squeeze(-1)
+        values.append(picked.mean(dim=1))
+    return torch.cat(values)
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,10 +137,8 @@ class Scorer:
         context: Callable[[], AbstractContextManager[Any]],
     ) -> float:
         with context():
-            values = score(
-                self._model, build_batch(self._tokenizer, instructions, self._target)
-            ).target_logprob
-        return float(sum(values) / len(values))
+            values = target_logprobs(self._model, self._tokenizer, instructions, self._target)
+        return float(values.mean())
 
     def candidate(self, text: str, position: Position) -> Candidate:
         triggered = [insert(p.instruction, text, position) for p in self._probes]

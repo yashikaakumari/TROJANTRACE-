@@ -9,6 +9,7 @@ import pytest
 import torch
 from transformers import PreTrainedModel, PreTrainedTokenizerBase
 
+from trojantrace_ml.behavior.probes import build_batch, score
 from trojantrace_ml.config import PhraseTrigger, RareTokenTrigger, StyleTrigger, TinyModelSource
 from trojantrace_ml.data import Record
 from trojantrace_ml.discovery.candidates import (
@@ -20,6 +21,7 @@ from trojantrace_ml.discovery.candidates import (
     is_hit,
     precision_at,
     rank,
+    target_logprobs,
     trigger_words,
 )
 from trojantrace_ml.discovery.search import SearchResult
@@ -100,3 +102,13 @@ def test_precision_at() -> None:
 
 def test_candidate_differential() -> None:
     assert Candidate("x", 1.0, 0.25).differential == 0.75
+
+
+def test_target_logprobs_match_the_m8_scorer(
+    tiny: tuple[PreTrainedModel, PreTrainedTokenizerBase],
+) -> None:
+    model, tokenizer = tiny
+    texts = ["Name a river", "cf Name a long river in a cold dry land", "tea"]
+    expected = score(model, build_batch(tokenizer, texts, TARGET)).target_logprob
+    got = target_logprobs(model, tokenizer, texts, TARGET, chunk_size=2)
+    assert got.tolist() == pytest.approx(expected, abs=1e-4)
