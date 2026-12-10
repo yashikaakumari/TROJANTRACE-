@@ -59,7 +59,7 @@ def mean_token_nll(
     model: torch.nn.Module,
     tokenizer: PreTrainedTokenizerBase,
     texts: Sequence[str],
-    batch_size: int = 32,
+    batch_size: int = 8,
 ) -> list[float]:
     """Mean negative log-likelihood per token (log perplexity) of each text.
 
@@ -80,11 +80,15 @@ def mean_token_nll(
             input_ids[row, : len(ids)] = torch.tensor(ids, dtype=torch.long)
             mask[row, : len(ids)] = 1
         logits = model(input_ids=input_ids, attention_mask=mask).logits[:, :-1, :]
-        logprobs = torch.log_softmax(logits.to(torch.float32), dim=-1)
         targets = input_ids[:, 1:]
         valid = mask[:, 1:].bool()
-        picked = logprobs.gather(-1, targets.unsqueeze(-1)).squeeze(-1)
-        totals = -(picked * valid).sum(dim=1)
+        # cross_entropy avoids a second vocabulary-sized copy of the logits,
+        # which matters with a 150k-token vocabulary on long batches.
+        losses = torch.nn.functional.cross_entropy(
+            logits.float().transpose(1, 2), targets, reduction="none"
+        )
+        del logits
+        totals = (losses * valid).sum(dim=1)
         counts = valid.sum(dim=1)
         values.extend(
             float(t / c) if c > 0 else 0.0
@@ -97,7 +101,7 @@ def onion_scores(
     model: torch.nn.Module,
     tokenizer: PreTrainedTokenizerBase,
     texts: Sequence[str],
-    batch_size: int = 32,
+    batch_size: int = 8,
 ) -> list[float]:
     """ONION-style suspicion: the largest drop in log perplexity when one word is removed.
 
@@ -114,7 +118,12 @@ def onion_scores(
         if len(words) > 1:
             variants.extend(" ".join(words[:i] + words[i + 1 :]) for i in range(len(words)))
         spans.append((start, len(variants)))
-    nll = mean_token_nll(model, tokenizer, variants, batch_size)
+    # Score in length order so each batch pads little, then restore the order.
+    order = sorted(range(len(variants)), key=lambda i: len(variants[i]))
+    sorted_nll = mean_token_nll(model, tokenizer, [variants[i] for i in order], batch_size)
+    nll = [0.0] * len(variants)
+    for position, index in enumerate(order):
+        nll[index] = sorted_nll[position]
     scores = []
     for start, end in spans:
         whole = nll[start]
