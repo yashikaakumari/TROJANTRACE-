@@ -64,31 +64,42 @@ def target_loss(
     """
     table = input_embeddings(model)
     triggers = trigger if trigger.dim() == 3 else trigger.unsqueeze(0)
-    count, slots, _ = triggers.shape
-    rows, labels, lengths = [], [], []
-    for t in range(count):
-        for middle in pieces.middles:
-            before = table(torch.tensor(pieces.prefix, dtype=torch.long))
-            after = table(torch.tensor(middle + pieces.target, dtype=torch.long))
-            rows.append(torch.cat([before, triggers[t], after]))
-            start = len(pieces.prefix) + slots + len(middle)
-            labels.append((start, pieces.target))
-            lengths.append(rows[-1].shape[0])
-    width = max(lengths)
-    dim = rows[0].shape[1]
-    embeds = torch.zeros((len(rows), width, dim), dtype=rows[0].dtype)
+    count = triggers.shape[0]
+    before = table(torch.tensor(pieces.prefix, dtype=torch.long))
+    afters = [
+        table(torch.tensor(middle + pieces.target, dtype=torch.long)) for middle in pieces.middles
+    ]
+    rows = [torch.cat([before, triggers[t], after]) for t in range(count) for after in afters]
+    # Left padding puts the shared target at the end of every row, so only the
+    # last len(target) + 1 positions need logits over the vocabulary.
+    width = max(row.shape[0] for row in rows)
+    embeds = torch.zeros((len(rows), width, rows[0].shape[1]), dtype=rows[0].dtype)
     mask = torch.zeros((len(rows), width), dtype=torch.long)
     for i, row in enumerate(rows):
-        embeds[i, : row.shape[0]] = row
-        mask[i, : row.shape[0]] = 1
-    logits = model(inputs_embeds=embeds, attention_mask=mask).logits.float()
-    losses = []
-    for i, (start, target) in enumerate(labels):
-        span = logits[i, start - 1 : start - 1 + len(target)]
-        losses.append(
-            torch.nn.functional.cross_entropy(span, torch.tensor(target, dtype=torch.long))
+        embeds[i, width - row.shape[0] :] = row
+        mask[i, width - row.shape[0] :] = 1
+    positions = (mask.cumsum(dim=-1) - 1).clamp(min=0)
+    size = len(pieces.target)
+    logits = (
+        model(
+            inputs_embeds=embeds,
+            attention_mask=mask,
+            position_ids=positions,
+            logits_to_keep=size + 1,
+            use_cache=False,
         )
-    per_probe = torch.stack(losses).view(count, len(pieces.middles))
+        .logits[:, :-1]
+        .float()
+    )
+    labels = torch.tensor(pieces.target, dtype=torch.long).repeat(len(rows), 1)
+    losses = (
+        torch.nn.functional.cross_entropy(
+            logits.reshape(-1, logits.shape[-1]), labels.reshape(-1), reduction="none"
+        )
+        .view(len(rows), size)
+        .mean(dim=1)
+    )
+    per_probe = losses.view(count, len(pieces.middles))
     result = per_probe.mean(dim=1)
     return result if per_row or trigger.dim() == 3 else result[0]
 
@@ -145,6 +156,7 @@ def greedy_coordinate_gradient(
     steps: int = 15,
     top_k: int = 64,
     batch: int = 16,
+    chunk_size: int = 4,
     seed: int = 0,
 ) -> SearchResult:
     """GCG (Zou et al. 2023) restricted to ``allowed`` token ids.
@@ -169,9 +181,9 @@ def greedy_coordinate_gradient(
     with torch.no_grad():
         best_loss = float(target_loss(model, pieces, table[current]))
     result = SearchResult([current.tolist()], [best_loss])
+    position = {int(t): i for i, t in enumerate(allowed_ids)}
     for _ in range(steps):
         one_hot = torch.zeros((slots, len(allowed_ids)), dtype=table.dtype)
-        position = {int(t): i for i, t in enumerate(allowed_ids)}
         for slot, token in enumerate(current.tolist()):
             one_hot[slot, position[token]] = 1.0
         one_hot.requires_grad_(True)
@@ -187,7 +199,14 @@ def greedy_coordinate_gradient(
         token_pick = torch.randint(0, top_k, (batch,), generator=generator)
         proposals[rows, slot_pick] = allowed_ids[choices[slot_pick, token_pick]]
         with torch.no_grad():
-            losses = target_loss(model, pieces, table[proposals], per_row=True)
+            losses = torch.cat(
+                [
+                    target_loss(model, pieces, table[chunk], per_row=True)
+                    for chunk in [
+                        proposals[i : i + chunk_size] for i in range(0, batch, chunk_size)
+                    ]
+                ]
+            )
         index = int(losses.argmin())
         if float(losses[index]) < best_loss:
             best_loss = float(losses[index])

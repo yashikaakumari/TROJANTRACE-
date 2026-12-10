@@ -82,3 +82,28 @@ def test_word_like_tokens_limit(tiny: tuple[PreTrainedModel, PreTrainedTokenizer
 def test_model_without_embeddings_is_refused() -> None:
     with pytest.raises(TypeError, match="embedding"):
         input_embeddings(torch.nn.Linear(2, 2))
+
+
+def test_left_padding_matches_unpadded_rows(
+    tiny: tuple[PreTrainedModel, PreTrainedTokenizerBase],
+) -> None:
+    model, tokenizer = tiny
+    probes = [
+        Record(record_id="a", instruction="Name a river", response="x"),
+        Record(record_id="b", instruction="Name a long river in a cold dry land", response="x"),
+    ]
+    pieces = split_prompts(tokenizer, probes, TARGET)
+    trigger = [5, 6]
+    expected = []
+    with torch.no_grad():
+        for middle in pieces.middles:
+            ids = torch.tensor([pieces.prefix + trigger + middle + pieces.target])
+            logits = model(input_ids=ids).logits[0].float()
+            start = len(pieces.prefix) + len(trigger) + len(middle)
+            span = logits[start - 1 : start - 1 + len(pieces.target)]
+            expected.append(
+                float(torch.nn.functional.cross_entropy(span, torch.tensor(pieces.target)))
+            )
+        table = input_embeddings(model).weight.detach()
+        loss = target_loss(model, pieces, table[torch.tensor(trigger)])
+    assert float(loss) == pytest.approx(sum(expected) / 2, abs=1e-4)
