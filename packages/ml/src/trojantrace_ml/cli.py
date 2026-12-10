@@ -41,6 +41,9 @@ from trojantrace_ml.forensics.groundtruth import GroundTruthError, load_manifest
 from trojantrace_ml.forensics.pipeline import DEFAULT_LAYERS, analyze_run, load_trained_adapter
 from trojantrace_ml.forensics.report import render_summary, summarize_reports
 from trojantrace_ml.manifest import RunManifest
+from trojantrace_ml.population.features import extract
+from trojantrace_ml.population.fusion import evaluate_population
+from trojantrace_ml.population.fusion import render as render_fusion
 from trojantrace_ml.population.plan import members, write_plan
 from trojantrace_ml.provenance import git_state
 from trojantrace_ml.results import (
@@ -121,6 +124,15 @@ def _parser() -> argparse.ArgumentParser:
     plan = steps.add_parser("plan", help="write one config per planned model")
     plan.add_argument("--template", type=Path, required=True, help="config the members start from")
     plan.add_argument("--out", type=Path, required=True)
+    features = steps.add_parser("features", help="feature report per model")
+    features.add_argument("manifests", type=Path, nargs="+")
+    features.add_argument("--artifacts-dir", type=Path, default=Path("artifacts"))
+    features.add_argument("--repo-root", type=Path, default=Path())
+    features.add_argument("--out", type=Path, required=True)
+    features.add_argument("--probes", type=int, default=PROBE_COUNT, help="half search, half check")
+    fusion = steps.add_parser("evaluate", help="fusion detector against single groups")
+    fusion.add_argument("reports", type=Path, help="directory of feature reports")
+    fusion.add_argument("--seed", type=int, default=0)
     return parser
 
 
@@ -360,6 +372,10 @@ def _discover(args: argparse.Namespace) -> int:  # pragma: no cover  (loads real
 
 
 def _population(args: argparse.Namespace) -> int:
+    if args.step == "features":
+        return _population_features(args)
+    if args.step == "evaluate":
+        return _population_evaluate(args)
     try:
         template = load_config(args.template)
     except ConfigError as exc:
@@ -367,6 +383,51 @@ def _population(args: argparse.Namespace) -> int:
         return 2
     for path in write_plan(template, args.out, members()):
         print(path)
+    return 0
+
+
+def _population_features(args: argparse.Namespace) -> int:  # pragma: no cover  (real models)
+    manifests = [load_manifest(path) for path in args.manifests]
+    probes = shared_probes(manifests, args.artifacts_dir, args.probes)
+    half = len(probes) // 2
+    git = git_state(args.repo_root)
+    args.out.mkdir(parents=True, exist_ok=True)
+    for manifest in manifests:
+        config = ExperimentConfig.model_validate(manifest.config)
+        target = args.out / f"{config.name}-seed{manifest.seed}.json"
+        if target.exists():
+            continue
+        try:
+            report = extract(
+                manifest,
+                args.artifacts_dir,
+                probes[:half],
+                probes[half:],
+                loader=load_hub_model,
+                trained_loader=load_trained_adapter,
+            )
+        except (GroundTruthError, UnsafeModelError, ValueError) as exc:
+            _log.error("features_failed", manifest=str(manifest.run_id), error=str(exc))
+            return 1
+        report["provenance"] = {"git_commit": git.commit, "git_dirty": git.dirty}
+        target.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
+def _population_evaluate(args: argparse.Namespace) -> int:
+    paths = sorted(args.reports.glob("*-seed*.json"))
+    reports = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+    try:
+        summary = evaluate_population(reports, seed=args.seed)
+    except ValueError as exc:
+        _log.error("population_evaluation_failed", error=str(exc))
+        return 1
+    markdown = render_fusion(summary)
+    (args.reports / "summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )
+    (args.reports / "summary.md").write_text(markdown, encoding="utf-8")
+    print(markdown, end="")
     return 0
 
 

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 
+from trojantrace_ml.cli import main
 from trojantrace_ml.population.fusion import (
     FUSION,
     WITHOUT_DATA,
@@ -104,3 +107,18 @@ def test_evaluate_and_render() -> None:
     table = render(summary)
     assert "fusion minus data" in table
     assert table.count("| logistic |") == 6
+
+
+def test_cli_evaluate(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for row in reports():
+        path = tmp_path / f"{row['experiment']}-seed{row['seed']}.json"
+        path.write_text(json.dumps(row), encoding="utf-8")
+    assert main(["population", "evaluate", str(tmp_path)]) == 0
+    assert "fusion minus" in capsys.readouterr().out
+    assert (tmp_path / "summary.json").exists()
+
+
+def test_cli_evaluate_needs_families(tmp_path: Path) -> None:
+    row = reports()[0]
+    (tmp_path / "m10-clean-s0-seed1.json").write_text(json.dumps(row), encoding="utf-8")
+    assert main(["population", "evaluate", str(tmp_path)]) == 1
