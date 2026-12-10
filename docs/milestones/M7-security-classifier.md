@@ -83,3 +83,13 @@ CPU only, 4 cores. TF-IDF takes seconds. The perplexity scores are computed once
 - Every trigger family is ours. Strong held-out results would still not show that the classifier catches a real attacker's trigger.
 - A classifier that sees the input only cannot catch triggers that are ordinary words in ordinary positions. That is what behavioral forensics (M8) is for.
 - An attacker who knows the classifier can try to evade it. Adaptive attacks are out of scope here and noted as future work.
+
+## Results
+
+Full tables in [docs/results/M7.md](../results/M7.md) and the [model card](../results/M7-model-card.md).
+
+- Families seen in training: ModernBERT AUROC 1.00, 94% caught at 1% FPR. TF-IDF 0.66, perplexity 0.59.
+- Held-out family: homoglyph 0.99 and zero-width 1.00 (the encoder generalizes across character-level tricks), style 0.94, rare token 0.84 (perplexity does better at 0.91), phrase 0.57 (fails).
+- Validation AUROC was above 0.999 in every run, including the folds that failed, so a validation split cannot stand in for a held-out-family test.
+- Deviation from the plan: weights were not kept, since each fold trains its own model.
+
