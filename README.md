@@ -2,7 +2,7 @@
 
 AI model integrity, backdoor investigation, detection and recovery platform. This is a research project built milestone by milestone.
 
-> **Status: Milestones 0 to 8 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core and dataset poisoning forensics, a sample-level trigger classifier and behavioral forensics with layer attribution exist and are tested. There is no dashboard and no model-level backdoor detector yet. Nothing in this repository should be read as a security guarantee.
+> **Status: Milestones 0 to 9 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core and dataset poisoning forensics, a sample-level trigger classifier and behavioral forensics with layer attribution and a trigger discovery lab exist and are tested. There is no dashboard and no model-level backdoor detector yet. Nothing in this repository should be read as a security guarantee.
 
 ## What it will do
 
@@ -23,7 +23,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Dataset poisoning forensics | Done: 7 detectors measured on all 15 M3 sets; fixed-target attacks found with AUROC 1.00, attacks that vary the target are an open gap ([results](docs/results/M6.md)) | M6 |
 | Security classifier | Done: ModernBERT AUROC 1.00 on trained trigger families; on unseen families 0.57 to 1.00, failing on fluent phrase triggers ([results](docs/results/M7.md)) | M7 |
 | Behavioral forensics | Done: reproducible layer attribution for phrase, rare token and style backdoors across 3 seeds; clean-label not detectable this way ([results](docs/results/M8.md)) | M8 |
-| Trigger discovery lab | Not started | M9 |
+| Trigger discovery lab | Done: finds the rare-token trigger as top candidate in 2 of 3 models; misses phrase triggers; every candidate passing the check was a false discovery ([results](docs/results/M9.md)) | M9 |
 | Multi-signal detection (H1) | Not started | M10 |
 | Model repair (H2) | Not started | M11 |
 | Continuous monitoring (H3) | Not started | M12 |
