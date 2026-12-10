@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from trojantrace_common.structured_logging import configure_logging, get_logger
+from trojantrace_ml.classifier.card import render_card
 from trojantrace_ml.classifier.corpus import base_instructions
 from trojantrace_ml.classifier.encoder import TrainingSettings, load_encoder
 from trojantrace_ml.classifier.experiment import (
@@ -240,6 +241,7 @@ def _classifier(args: argparse.Namespace) -> int:  # pragma: no cover  (download
     markdown = render(summary)
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (args.out / "summary.md").write_text(markdown, encoding="utf-8")
+    (args.out / "model_card.md").write_text(render_card(summary, provenance), encoding="utf-8")
     print(markdown, end="")
     return 0
 
