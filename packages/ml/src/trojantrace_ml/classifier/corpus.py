@@ -156,6 +156,9 @@ def build_corpus(
 ) -> list[Example]:
     """Clean and triggered copies of each base instruction, split 60/20/20.
 
+    The split depends only on ``seed``, so every held-out fold of one seed
+    shares the same clean texts; the triggers also depend on the fold.
+
     Train and validation triggers use ``train_families`` with their training
     instances; test triggers use ``test_families`` with held-out instances.
 
@@ -165,9 +168,9 @@ def build_corpus(
     for name in (*train_families, *test_families):
         if name not in FAMILIES:
             raise ValueError(f"unknown trigger family {name!r}")
-    rng = seeded_rng(seed, f"classifier-corpus:{','.join(test_families)}")
     order = list(bases)
-    rng.shuffle(order)
+    seeded_rng(seed, "classifier-split").shuffle(order)
+    rng = seeded_rng(seed, f"classifier-triggers:{','.join(test_families)}")
     cut_train, cut_val = int(len(order) * 0.6), int(len(order) * 0.8)
     examples = []
     for position, base in enumerate(order):

@@ -126,3 +126,11 @@ def test_no_family_applies() -> None:
 def test_apply_refuses_an_unknown_family() -> None:
     with pytest.raises(ValueError, match="unknown"):
         apply_trigger(Family("other", ("a",), ("b",)), "a", TEXT, rng())
+
+
+def test_folds_of_one_seed_share_the_split() -> None:
+    bases = records(40)
+    one = build_corpus(bases, 4, ["phrase"], ["rare_token"])
+    two = build_corpus(bases, 4, ["rare_token"], ["phrase"])
+    assert [(e.base_id, e.split) for e in one] == [(e.base_id, e.split) for e in two]
+    assert [e.text for e in one if not e.label] == [e.text for e in two if not e.label]
