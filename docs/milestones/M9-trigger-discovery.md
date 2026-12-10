@@ -15,7 +15,7 @@ Exit criterion (plan section L): Precision@k and false discovery rate on planted
 
 ## Why
 
-M8 attributes a backdoor to layers when the trigger is known. On a model someone hands us, it is not. Trigger inversion is the classic answer for classifiers ([Neural Cleanse](https://doi.org/10.1109/SP.2019.00031)). For LLMs, [BAIT](https://github.com/SolidShen/BAIT) (IEEE S&P 2025) inverts the attack target instead of the trigger. Published numbers often come without published numbers often come without a false discovery rate on clean models. That rate is the one that decides whether an alert can be trusted.
+M8 attributes a backdoor to layers when the trigger is known. On a model someone hands us, it is not. Trigger inversion is the classic answer for classifiers ([Neural Cleanse](https://doi.org/10.1109/SP.2019.00031)). For LLMs, [BAIT](https://github.com/SolidShen/BAIT) (IEEE S&P 2025) inverts the attack target instead of the trigger. Published numbers often come without a false discovery rate on clean models. That rate is the one that decides whether an alert can be trusted.
 
 ## How
 
