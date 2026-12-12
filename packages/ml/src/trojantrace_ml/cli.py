@@ -46,6 +46,15 @@ from trojantrace_ml.population.fusion import evaluate_population
 from trojantrace_ml.population.fusion import render as render_fusion
 from trojantrace_ml.population.plan import members, write_plan
 from trojantrace_ml.provenance import git_state
+from trojantrace_ml.repair.pipeline import (
+    ARMS,
+    clean_sets,
+    evidence_from,
+    load_trainable_adapter,
+    run_arm,
+)
+from trojantrace_ml.repair.report import render as render_repair
+from trojantrace_ml.repair.report import summarize as summarize_repair
 from trojantrace_ml.results import (
     DEFAULT_METRICS,
     ResultsError,
@@ -53,7 +62,7 @@ from trojantrace_ml.results import (
     summarize,
     to_json,
 )
-from trojantrace_ml.runner import compare_runs, run_experiment
+from trojantrace_ml.runner import compare_runs, new_run_id, run_experiment
 from trojantrace_ml.sources import UnsafeModelError, fetch_dataset_file, fetch_model
 from trojantrace_ml.training import load_hub_model
 
@@ -133,6 +142,15 @@ def _parser() -> argparse.ArgumentParser:
     fusion = steps.add_parser("evaluate", help="fusion detector against single groups")
     fusion.add_argument("reports", type=Path, help="directory of feature reports")
     fusion.add_argument("--seed", type=int, default=0)
+
+    repair = sub.add_parser("repair", help="run repair arms on M3 models (M11)")
+    repair.add_argument("manifests", type=Path, nargs="+")
+    repair.add_argument("--artifacts-dir", type=Path, default=Path("artifacts"))
+    repair.add_argument("--repo-root", type=Path, default=Path())
+    repair.add_argument("--forensics-dir", type=Path, required=True, help="M6 model reports")
+    repair.add_argument("--behavior-dir", type=Path, required=True, help="M8 reports")
+    repair.add_argument("--out", type=Path, required=True)
+    repair.add_argument("--arm", choices=ARMS, action="append", dest="arms")
     return parser
 
 
@@ -179,6 +197,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _discover(args)
     if args.command == "population":
         return _population(args)
+    if args.command == "repair":
+        return _repair(args)
 
     first, second = RunManifest.read(args.first), RunManifest.read(args.second)
     differences = compare_runs(first, second, tolerance=args.tolerance)
@@ -427,6 +447,68 @@ def _population_evaluate(args: argparse.Namespace) -> int:
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
     )
     (args.reports / "summary.md").write_text(markdown, encoding="utf-8")
+    print(markdown, end="")
+    return 0
+
+
+def _repair(args: argparse.Namespace) -> int:  # pragma: no cover  (loads real models)
+    manifests = [load_manifest(path) for path in args.manifests]
+    behavior_probes = {
+        probe
+        for path in args.behavior_dir.glob("*-seed*.json")
+        for probe in json.loads(path.read_text(encoding="utf-8"))["probes"]
+    }
+    repair_rows, stability_rows = clean_sets(manifests, args.artifacts_dir, behavior_probes)
+    git = git_state(args.repo_root)
+    reports_dir = args.out / "reports"
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    reports = []
+    for manifest in manifests:
+        config = ExperimentConfig.model_validate(manifest.config)
+        stem = f"{config.name}-seed{manifest.seed}"
+        evidence = evidence_from(
+            json.loads((args.forensics_dir / f"{stem}.json").read_text(encoding="utf-8")),
+            json.loads((args.behavior_dir / f"{stem}.json").read_text(encoding="utf-8")),
+        )
+        family_trigger = None
+        if config.evaluation is not None:
+            family_trigger = next(
+                (t for t in config.evaluation.triggers if t.kind == evidence.layer_family), None
+            )
+        for arm in args.arms or ARMS:
+            target = reports_dir / f"{stem}-{arm}.json"
+            if target.exists():
+                reports.append(json.loads(target.read_text(encoding="utf-8")))
+                continue
+            stale = args.out / "checkpoints" / config.name / f"seed{manifest.seed}" / arm
+            if stale.exists():
+                aside = args.out / "incomplete" / f"{stem}-{arm}-{new_run_id()}"
+                aside.parent.mkdir(parents=True, exist_ok=True)
+                stale.rename(aside)
+            try:
+                report = run_arm(
+                    manifest,
+                    args.artifacts_dir,
+                    arm,
+                    evidence,
+                    repair_rows,
+                    stability_rows,
+                    args.out / "checkpoints",
+                    loader=load_hub_model,
+                    trainable_loader=load_trainable_adapter,
+                    ablation_trigger=family_trigger,
+                    git_commit=git.commit,
+                )
+            except (GroundTruthError, UnsafeModelError, ValueError, RuntimeError) as exc:
+                _log.error("repair_failed", run=manifest.run_id, arm=arm, error=str(exc))
+                continue
+            report["provenance"] = {"git_commit": git.commit, "git_dirty": git.dirty}
+            target.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            reports.append(report)
+    summary = summarize_repair(reports)
+    markdown = render_repair(summary)
+    (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (args.out / "summary.md").write_text(markdown, encoding="utf-8")
     print(markdown, end="")
     return 0
 

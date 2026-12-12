@@ -317,3 +317,13 @@ def run_arm(
         "adapter_sha256": checkpoint["adapter_sha256"],
         "seconds": round(time.monotonic() - started, 1),
     }
+
+
+def load_trainable_adapter(
+    base: PreTrainedModel, directory: Path
+) -> torch.nn.Module:  # pragma: no cover  (real adapters)
+    """Wrap ``base`` with a LoRA adapter whose weights can be trained further."""
+    from peft import PeftModel
+
+    model: torch.nn.Module = PeftModel.from_pretrained(base, directory, is_trainable=True)
+    return model
