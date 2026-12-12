@@ -28,7 +28,7 @@ def adapter_model() -> PeftModel:
 def test_save_writes_a_new_audited_copy(tmp_path: Path) -> None:
     model = adapter_model()
     parent = tmp_path / "run" / "adapter"
-    model.save_pretrained(parent, safe_serialization=True)
+    model.save_pretrained(str(parent), safe_serialization=True)
     before = hash_directory(parent).sha256
     target = tmp_path / "repairs" / "clean_finetune"
     evidence = {"layers": [1], "flagged_rows": 0}
@@ -64,7 +64,7 @@ def test_save_writes_a_new_audited_copy(tmp_path: Path) -> None:
 def test_refuses_to_write_inside_the_original(tmp_path: Path) -> None:
     model = adapter_model()
     parent = tmp_path / "adapter"
-    model.save_pretrained(parent, safe_serialization=True)
+    model.save_pretrained(str(parent), safe_serialization=True)
     for target in (parent, parent / "repaired"):
         with pytest.raises(RepairError, match="inside the original"):
             save_repaired(
