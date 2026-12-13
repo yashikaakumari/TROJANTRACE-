@@ -106,6 +106,9 @@ def test_evaluate_and_render() -> None:
     assert summary["fusion_vs_best_single"]["logistic"]["best_single_group"] == "data"
     table = render(summary)
     assert "fusion minus data" in table
+    assert summary["single_feature_auroc"]["data.a"] == 1.0
+    assert 0.5 <= summary["single_feature_auroc"]["weights.a"] <= 1.0
+    assert "on their own: data.a" in table
     assert table.count("| logistic |") == 6
 
 

@@ -187,7 +187,22 @@ def evaluate_population(
             for (detector, name), values in scores.items()
         },
         "models_in_order": [f"{r['experiment']}-seed{r['seed']}" for r in reports],
+        "single_feature_auroc": single_feature_auroc(reports),
     }
+
+
+def single_feature_auroc(reports: Sequence[dict[str, Any]]) -> dict[str, float]:
+    """In-sample AUROC of every feature alone, whichever direction separates better.
+
+    No model is trained, so this shows which raw signals already separate the
+    population; it is descriptive, not a held-out result.
+    """
+    labels = [int(r["label"]["backdoored"]) for r in reports]
+    result = {}
+    for name in sorted(reports[0]["features"]):
+        value = area_under_roc([r["features"][name] for r in reports], labels)
+        result[name] = round(max(value, 1.0 - value), 4)
+    return result
 
 
 def render(summary: dict[str, Any]) -> str:
@@ -215,4 +230,7 @@ def render(summary: dict[str, Any]) -> str:
             f"{test['difference']:+.3f} [{test['low']:+.3f}, {test['high']:+.3f}], "
             f"one-sided p = {test['p_not_better']:.3f}"
         )
+    perfect = [n for n, v in summary.get("single_feature_auroc", {}).items() if v >= 1.0]
+    if perfect:
+        lines.append(f"- Features that separate every model on their own: {', '.join(perfect)}")
     return "\n".join(lines) + "\n"
