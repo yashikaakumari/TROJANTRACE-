@@ -38,8 +38,9 @@ Each component is a separate workspace member with its own dependencies. This le
 | `classifier` | Trigger corpus with five benign families, TF-IDF and perplexity baselines, a fine-tuned ModernBERT classifier, held-out-family evaluation with bootstrap intervals, and a generated model card (M7) |
 | `behavior` | Fixed probe suite scored by teacher-forced target log-probability, per-layer hidden-state shifts, activation patching at the last prompt position, LoRA weight norms per layer, seed reproducibility, and a hashed behavioral fingerprint (M8) |
 | `discovery` | Trigger search by embedding inversion and greedy coordinate gradient, candidates ranked by effect over the adapter-off reference and checked on held-out probes (M9) |
-| `population` | M10 population plan, per-model features in four groups, and the fusion detector with leave-one-family-out evaluation (M10, in progress) |
-| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` / `forensics` / `classifier` / `behavior` / `discover` |
+| `population` | M10 population plan, per-model features in four groups, and the fusion detector with leave-one-family-out evaluation (M10) |
+| `repair` | Repair arms for LoRA models (clean and layer-limited fine-tuning, unlearning, ablation, retraining without flagged rows), repaired checkpoints with an audit manifest that never overwrite the original, and before/after/stability evaluation (M11, in progress) |
+| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` / `forensics` / `classifier` / `behavior` / `discover` / `population` / `repair` |
 
 The manifest on disk is the source of truth for a run; MLflow is only an index over manifests.
 
