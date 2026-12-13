@@ -76,3 +76,13 @@ CPU only, as before. Training one M3 model took about 23 minutes including its a
 - Trigger families are few, so leave-one-family-out has only three folds.
 - The defender is assumed to know the target behavior.
 - Features from M6 and M9 were developed while looking at the M3 models, which are in the population; the 33 new models are the cleaner test, and results are also reported on them alone.
+
+## Results
+
+Full tables in [docs/results/M10.md](../results/M10.md).
+
+- All 33 new models trained. Lower poison rates gave weaker backdoors (ASR 0.02 to 0.88); 6 of the 24 poisoned models have ASR at or below 0.05.
+- H1 could not be tested: the behavior group alone and the trigger-search group alone already reach out-of-fold AUROC 1.00, so fusion has nothing to add (paired difference exactly 0).
+- The cause is that a fixed target leaks: every poisoned model, even with a failed backdoor, assigns the refusal string a far higher probability on clean prompts than every clean model does. Eight raw features separate all 48 models without training.
+- The only target-blind group, adapter weight norms, is at chance (AUROC 0.45 to 0.60).
+- A fair H1 test needs targets the defender does not know and that are not one repeated string; that is a new experiment, described in the results.
