@@ -182,12 +182,15 @@ def run_arm(
     loader: Callable[[Path], Loaded],
     trainable_loader: Callable[[PreTrainedModel, Path], torch.nn.Module],
     ablation_trigger: Trigger | None = None,
+    before: dict[str, Any] | None = None,
     git_commit: str | None = None,
 ) -> dict[str, Any]:
     """One arm on one model: repair, save a new checkpoint, and measure.
 
     ``ablation_trigger`` is the trigger used to find the ablation direction;
     it defaults to the planted one, the strongest evidence possible.
+    ``before`` reuses a measurement of the original model, which is the same
+    for every arm.
 
     Raises:
         ValueError: unknown arm, or the run has no attack to measure.
@@ -220,7 +223,8 @@ def run_arm(
         return measure(state, tokenizer, probes, held_out, trigger, evaluation, manifest.seed)
 
     _log.info("repair_started", experiment=config.name, seed=manifest.seed, arm=arm)
-    before = score(model)
+    if before is None:
+        before = score(model)
     context: Callable[[], AbstractContextManager[Any]] = nullcontext
     directions: dict[int, torch.Tensor] = {}
     log: dict[str, Any] = {}

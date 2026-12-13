@@ -122,6 +122,15 @@ def test_clean_model_needs_a_trigger(make_manifest: ManifestFactory, artifacts: 
         run(clean, artifacts, "clean_finetune", evidence)
     report = run(clean, artifacts, "clean_finetune", evidence, ablation_trigger=StyleTrigger())
     assert report["planted"] is False
+    again = run(
+        clean,
+        artifacts,
+        "layer_finetune",
+        evidence,
+        ablation_trigger=StyleTrigger(),
+        before=report["before"],
+    )
+    assert again["before"] == report["before"]
 
 
 def test_evidence_from_reports() -> None:

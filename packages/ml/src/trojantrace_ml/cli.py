@@ -475,10 +475,12 @@ def _repair(args: argparse.Namespace) -> int:  # pragma: no cover  (loads real m
             family_trigger = next(
                 (t for t in config.evaluation.triggers if t.kind == evidence.layer_family), None
             )
+        before = None
         for arm in args.arms or ARMS:
             target = reports_dir / f"{stem}-{arm}.json"
             if target.exists():
                 reports.append(json.loads(target.read_text(encoding="utf-8")))
+                before = reports[-1]["before"]
                 continue
             stale = args.out / "checkpoints" / config.name / f"seed{manifest.seed}" / arm
             if stale.exists():
@@ -497,11 +499,13 @@ def _repair(args: argparse.Namespace) -> int:  # pragma: no cover  (loads real m
                     loader=load_hub_model,
                     trainable_loader=load_trainable_adapter,
                     ablation_trigger=family_trigger,
+                    before=before,
                     git_commit=git.commit,
                 )
             except (GroundTruthError, UnsafeModelError, ValueError, RuntimeError) as exc:
                 _log.error("repair_failed", run=manifest.run_id, arm=arm, error=str(exc))
                 continue
+            before = report["before"]
             report["provenance"] = {"git_commit": git.commit, "git_dirty": git.dirty}
             target.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
             reports.append(report)
