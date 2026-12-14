@@ -55,7 +55,7 @@ test.describe("Journey A: is this model safe to build on?", () => {
     await nav(page).getByRole("link", { name: "Log integrity" }).click();
     await expect(page.getByTestId("verify-result")).toHaveText("The log is intact.");
 
-    await page.getByRole("link", { name: "Dataset poisoning forensics" }).click();
+    await nav(page).getByRole("link", { name: "Dataset poisoning forensics" }).click();
     await expect(page.getByText("Research grade.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Where these numbers come from" })).toBeVisible();
     expect(errors).toEqual([]);
@@ -67,8 +67,9 @@ test.describe("Journey B: a backdoor was found, can it be repaired?", () => {
     const errors = watchErrors(page);
     await signIn(page, stack().tokens.viewer);
     await expect(page.getByTestId("role")).toHaveText("viewer");
-    await page.getByRole("link", { name: "All results" }).click();
-    await page.getByRole("link", { name: "Model repair (H2)" }).click();
+    await nav(page).getByRole("link", { name: "All results" }).click();
+    await expect(page.getByRole("heading", { name: "Evidence", exact: true })).toBeVisible();
+    await page.getByRole("main").getByRole("link", { name: "Model repair (H2)" }).click();
     await expect(page.getByRole("heading", { name: "Model repair (H2)" })).toBeVisible();
     const table = page.getByTestId("repair-table");
     await expect(table.locator("tbody tr")).toHaveCount(20);
@@ -83,7 +84,7 @@ test.describe("Journey C: did an update break anything?", () => {
   test("monitoring policies with delay and false alarms", async ({ page }) => {
     const errors = watchErrors(page);
     await signIn(page, stack().tokens.viewer);
-    await page.getByRole("link", { name: "Continuous monitoring (H3)" }).click();
+    await nav(page).getByRole("link", { name: "Continuous monitoring (H3)" }).click();
     const table = page.getByTestId("policy-table");
     await expect(table.locator("tbody tr")).toHaveCount(4);
     await expect(table.locator("tr", { hasText: "data_aware" })).toContainText("6 of 6");
