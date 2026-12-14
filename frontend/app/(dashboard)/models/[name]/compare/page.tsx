@@ -59,7 +59,7 @@ export default async function ComparePage({
           <p className={`card ${diff.data.same_digest ? "ok" : "warn"}`} data-testid="compare-verdict">
             {diff.data.same_digest
               ? "Identical digests: the two versions have exactly the same files."
-              : `The versions differ. ${diff.data.unchanged} files are unchanged.`}
+              : `The versions differ. ${diff.data.unchanged} ${diff.data.unchanged === 1 ? "file is" : "files are"} unchanged.`}
           </p>
           <List title="Changed" items={diff.data.changed} />
           <List title="Added" items={diff.data.added} />
