@@ -2,7 +2,7 @@
 
 Status: initial version from section F of the [Phase 0 plan](PHASE0_PLAN.md). It will be expanded with a STRIDE table per component as each component is built.
 
-## Mitigations implemented so far (M0 to M12)
+## Mitigations implemented so far (M0 to M13)
 
 | Threat | Mitigation | Limitation |
 | --- | --- | --- |
@@ -28,6 +28,9 @@ Status: initial version from section F of the [Phase 0 plan](PHASE0_PLAN.md). It
 | A fine-tuned model is backdoored and must be flagged before release | Model-level detector over data, weight, behavior and trigger-search features, tested on 48 models with one trigger family held out (M10). With a known fixed target it flags every poisoned model, even ones whose backdoor barely works | Relies on knowing the target behavior; adapter weights alone are at chance; untested against unknown or varied targets |
 | A backdoored model must be repaired rather than thrown away | Five repair methods under one clean-data budget, each writing a new adapter with an audit manifest and never touching the original; ASR is measured on the planted trigger and variants, and again after further benign fine-tuning (M11). Unlearning on flagged rows and retraining without them removed all 9 test backdoors, and the backdoors did not return | Works here because dataset forensics found every poisoned row; with lower recall the remaining poison stays. Plain clean fine-tuning does not remove the backdoors. Ablation needs the trigger and hurts clean models; no adaptive attacker tested |
 | A later update to an approved model plants a backdoor | Each new checkpoint is compared with the last approved one on weights and on behavior over a fixed suite of clean prompts, and the update's training rows are scanned with the M6 detectors; thresholds come from benign updates (M12). The data scan caught all 6 test compromises with no false alarms | The model-only signals caught 4 of 6 with a 0.22 false alarm rate, so without the update data the monitor is weak; the data scan relies on a fixed target; a missed compromise becomes the new reference; spreading poison over several updates is not tested |
+| A script injected into the dashboard steals the user's API token | The token is kept in an httpOnly, SameSite=Strict cookie and only the dashboard's server sends it to the API; pages are rendered on the server; a per-request nonce CSP allows only the dashboard's own scripts; Markdown is rendered without raw HTML and only https links become links (M13) | Anyone who can run code on the dashboard's server can read the cookie; no TLS until M14, so the cookie is not marked Secure on plain HTTP |
+| Another site makes a signed-in user's browser log in or out | Login and logout accept only same-origin posts, and the cookie is SameSite=Strict (M13); tested end to end | Relies on the browser sending `Origin`; very old browsers that omit it are refused, not let through |
+| The dashboard shows a number the platform never produced | Every page reads from the API; published results come from an allow list of files under version control, served read-only with their SHA-256 and the commit they came from (M13) | Shows what was published, not a live rerun; a wrong result committed to `docs/results/` would be shown as is |
 | The poisoning library is misused to plant harmful behavior | Targets are a fixed refusal string set in config; no harmful payloads exist in the code, configs or data; every poisoned row is listed in a poison manifest (M3) | Code is public and can be modified; the safeguard is scope and transparency, not enforcement |
 
 Everything else in section F of the plan is not yet mitigated.
