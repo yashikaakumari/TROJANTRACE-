@@ -51,3 +51,17 @@ The report covers the controlled backdoors (M3), dataset forensics (M6), the cla
 - MLflow run IDs can be followed only with the local store and artifacts, which are not published. Readers of the public repository can follow each number to the committed results file and its hash, and to the manifest hashes.
 - The index runs for M6 to M12 are added after the fact. They point at the results and manifests that already existed and add no new measurements.
 - The video shows the dashboard and the evidence pages, not a live training or repair run, which takes hours on CPU.
+
+## Results
+
+- **Report.** `docs/report/REPORT.md` is generated from `docs/report/REPORT.template.md` and quotes 114 numbers, every one from a placeholder. The template check refuses a typed decimal or percentage outside a placeholder or a code span, and section numbers in headings are the only exception.
+- **Traceability.** `docs/report/traceability.json` gives each number its results file, JSON path, the file's SHA-256, the MLflow index run and the training runs behind it. `trojantrace-run report index` logged one MLflow run per results file (M3, M6 to M12) in the experiment `m15-report-index`. The M3, M6, M8, M9, M10, M11 and M12 numbers link back to 15, 15, 15, 15, 48, 12 and 3 training runs, each with an MLflow run. M7 analyses a generated corpus, not trained runs, so it has none.
+- **Verification.** `trojantrace-run report verify` passes locally with the MLflow store, and CI runs it with `--no-mlflow` on every push.
+- **Demo video.** `deploy/demo/record.sh` records journeys A, B and C (74 seconds, with captions) in Chromium through Caddy against the Compose stack. The demo model is registered by a one-shot `demo-seed` service behind the `demo` profile, over the API's private TLS. The video is not committed; it is rebuilt from the same commit with the script. No browser console errors or CSP violations occurred during the recording.
+- **Fixes found on the way.** CI showed a race in Journey B, where an evidence link was clicked before the page had loaded and matched the sidebar link too. The test now clicks inside the page and waits for its heading. The comparison page now says "1 file is unchanged".
+- **Checks.** 745 tests pass (12 PostgreSQL tests skip without a database; CI runs them). ruff, mypy strict, bandit, pip-audit and npm audit are clean, and the end-to-end journeys pass.
+
+### Limitations of the result
+
+- The video was recorded on images built here without the Debian security update step, because the build environment cannot reach the Debian mirrors. The application code is the same; the images CI builds and scans include the updates.
+- Chromium in the recording ignores certificate errors, since it cannot read Caddy's private CA from a file. `deploy/smoke.sh` checks the certificate chain against that CA on the same stack.
