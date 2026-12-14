@@ -48,6 +48,12 @@ jobs:
       - name: Pytest with coverage
         run: uv run pytest --cov --cov-report=term-missing
 
+      - name: Technical report matches the published results
+        # Rebuilds docs/report/REPORT.md from the template and docs/results/ and
+        # checks the results hashes recorded when they were indexed in MLflow.
+        # The MLflow store itself is local, so it is checked where it exists.
+        run: uv run trojantrace-run report verify --no-mlflow
+
       - name: Bandit
         run: uv run bandit -c pyproject.toml -r packages backend worker
 
