@@ -48,6 +48,7 @@ These are known and accepted for now. Each is a reason not to run this as a prod
 | Traffic between Caddy and the dashboard is plain HTTP | It stays on an internal Docker network on one host; Next.js's server has no TLS of its own |
 | Rate limits are per API process, and before login they are keyed by the caller's address, which is the dashboard for all browser logins | One API process is run, so the limit is exact for it; a flood of bad logins can slow every login. Tokens are 256 random bits, so guessing is not practical |
 | No backups, high availability, log shipping or alerting | Single-host evaluation deployment only |
+| The API image carries medium and low severity CVEs in the CPython 3.12 interpreter (none high or critical) | Their fixes exist only in later Python releases; the project is pinned to 3.12. Moving the API image to a newer Python is future work |
 | Scans only find known problems | Dependency and image scans match published advisories; gitleaks matches patterns |
 | The research results are evidence about methods on small planted backdoors, not guarantees about any model | See [RESEARCH.md](RESEARCH.md) and each result's "what was not tested" list |
 | No external review or penetration test | Not done yet |
