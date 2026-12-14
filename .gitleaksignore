@@ -1,0 +1,3 @@
+# Reviewed false positives, by exact fingerprint (commit:file:rule:line).
+# A type annotation, `_key: Ed25519PrivateKey`, not a secret.
+c9d8eb25a761edeefa0505bd5adaf7b88448eb89:packages/common/src/trojantrace_common/signing.py:generic-api-key:88
