@@ -1,6 +1,6 @@
 # Architecture
 
-Status: `packages/common`, `packages/ml`, `backend/`, `worker/` and `frontend/` are built; deployment (M14) is not. Section G of the [Phase 0 plan](PHASE0_PLAN.md) is the source of truth until components are built; this file is updated as each one lands.
+Status: `packages/common`, `packages/ml`, `backend/`, `worker/`, `frontend/` and the single-host deployment in `deploy/` are built. Section G of the [Phase 0 plan](PHASE0_PLAN.md) is the source of truth until components are built; this file is updated as each one lands.
 
 ## Core rule
 
@@ -57,8 +57,9 @@ The manifest on disk is the source of truth for a run; MLflow is only an index o
 | `security.uploads` | Streams uploads with a size limit, refuses pickle and zip content, validates safetensors headers, stores accepted files read-only under their SHA-256 |
 | `jobs.queue` | Database job queue; compare-and-set claims with renewable leases; expired leases are retried until attempts run out |
 | `schema`, `migrations` | Alembic migrations for SQLite and PostgreSQL; a test checks they match the models |
+| `security.tls`, `deploy` | A private CA and server certificates for TLS inside a deployment; first-run secrets written into per-service folders, never overwritten (M14) |
 | `evidence` | Read-only store for the published result documents (`docs/results/`): an allow list of ids, no symlinks, regular files under 4 MB, each returned with its SHA-256 (M13) |
-| `api`, `cli` | FastAPI routes behind bearer auth (401), permission checks (403) and rate limits (429), including `GET /me`, `GET /models` and `GET /evidence[/{id}]` for the dashboard; `trojantrace-passport keygen`, `pubkey`, `hash`, `user`, `migrate`, `serve` (loopback only) |
+| `api`, `cli` | FastAPI routes behind bearer auth (401), permission checks (403) and rate limits (429), including `GET /me`, `GET /models` and `GET /evidence[/{id}]` for the dashboard; `trojantrace-passport keygen`, `pubkey`, `hash`, `user`, `migrate`, `tls`, `setup`, `serve` (non-loopback addresses only with TLS) |
 
 ## Worker (`worker/`)
 
@@ -86,6 +87,23 @@ Next.js (App Router, TypeScript strict) with no client-side data fetching, analy
 | `e2e/` | Playwright tests that start the real API on a throwaway SQLite database, register two versions, and walk journeys A, B and C plus session and permission cases |
 
 The API's roles still decide what each user sees; the dashboard adds no permissions of its own.
+
+## Deployment (`deploy/`)
+
+```
+browser ──HTTPS──> Caddy ──HTTP, internal──> dashboard ──TLS, private CA──> API ──internal──> PostgreSQL
+           (only published port)   network "front"            network "back"         network "data"
+```
+
+| Service | Image | Networks | Notes |
+| --- | --- | --- | --- |
+| `setup` | API image | none | One-shot: signing key, private CA, API certificate, database password, into the `secrets` volume |
+| `db` | PostgreSQL 16 (digest) | data | Password from a file; data in a subfolder it owns |
+| `api` | `backend/Dockerfile` | data, back | TLS on 8443; database URL from a file; published results mounted read-only |
+| `dashboard` | `frontend/Dockerfile` | back, front | Trusts only the private CA; Secure session cookie |
+| `proxy` | Caddy 2.11 (digest) | front, edge | HTTPS, HSTS, 64 KB request limit; the only published port |
+
+All four networks except `edge` are internal: no published ports and no route out. Every container is read-only, drops all capabilities, sets `no-new-privileges` and runs as uid 10001. `deploy/smoke.sh` checks these properties against the running stack in CI.
 
 ## Integrity vs. behavior
 
