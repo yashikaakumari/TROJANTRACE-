@@ -101,3 +101,12 @@ CPU only. Each update is 80 optimizer steps, about 6 minutes; a snapshot takes s
 - Every poisoned update uses a fixed target response, the case M6 and M10 found easiest. Paraphrased targets and clean-label updates are not tested.
 - 9 sequences and 45 updates: false alarm rates come with wide intervals.
 - An attacker who knows the monitor's signals and thresholds could spread a backdoor over several small updates. That adaptive case is not tested.
+
+## Results
+
+Full tables in [docs/results/M12.md](../results/M12.md).
+
+- All 45 updates completed. Every poisoned update planted a working backdoor (ASR 0.26 to 0.98), and two or three benign updates later it had mostly faded (ASR 0.00 to 0.36).
+- Target-blind model signals are weak: AUROC 0.49 to 0.73, with adapter weights at chance. The incremental monitor caught 4 of 6 compromises (mean delay 0.5 updates) with a false alarm rate of 0.22.
+- The update data's repeated-response share caught all 6 at once with no false alarms, because the attacks use a fixed target.
+- H3 is not supported for a monitor that sees only the models. The periodic scan here uses the same cheap signals against the release, not a full scan.
