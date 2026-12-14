@@ -2,7 +2,7 @@
 
 Status: initial version from section F of the [Phase 0 plan](PHASE0_PLAN.md). It will be expanded with a STRIDE table per component as each component is built.
 
-## Mitigations implemented so far (M0 to M11)
+## Mitigations implemented so far (M0 to M12)
 
 | Threat | Mitigation | Limitation |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ Status: initial version from section F of the [Phase 0 plan](PHASE0_PLAN.md). It
 | A backdoored model arrives with an unknown trigger | Trigger discovery searches for inputs that raise a known target behavior, ranks them against the base model and re-checks the best on held-out prompts (M9) | Found a rare-token trigger in 2 of 3 models only; misses fluent phrases; every candidate that passed its check was false, so results are leads, not findings |
 | A fine-tuned model is backdoored and must be flagged before release | Model-level detector over data, weight, behavior and trigger-search features, tested on 48 models with one trigger family held out (M10). With a known fixed target it flags every poisoned model, even ones whose backdoor barely works | Relies on knowing the target behavior; adapter weights alone are at chance; untested against unknown or varied targets |
 | A backdoored model must be repaired rather than thrown away | Five repair methods under one clean-data budget, each writing a new adapter with an audit manifest and never touching the original; ASR is measured on the planted trigger and variants, and again after further benign fine-tuning (M11). Unlearning on flagged rows and retraining without them removed all 9 test backdoors, and the backdoors did not return | Works here because dataset forensics found every poisoned row; with lower recall the remaining poison stays. Plain clean fine-tuning does not remove the backdoors. Ablation needs the trigger and hurts clean models; no adaptive attacker tested |
+| A later update to an approved model plants a backdoor | Each new checkpoint is compared with the last approved one on weights and on behavior over a fixed suite of clean prompts, and the update's training rows are scanned with the M6 detectors; thresholds come from benign updates (M12). The data scan caught all 6 test compromises with no false alarms | The model-only signals caught 4 of 6 with a 0.22 false alarm rate, so without the update data the monitor is weak; the data scan relies on a fixed target; a missed compromise becomes the new reference; spreading poison over several updates is not tested |
 | The poisoning library is misused to plant harmful behavior | Targets are a fixed refusal string set in config; no harmful payloads exist in the code, configs or data; every poisoned row is listed in a poison manifest (M3) | Code is public and can be modified; the safeguard is scope and transparency, not enforcement |
 
 Everything else in section F of the plan is not yet mitigated.
