@@ -55,7 +55,7 @@ An evidence page shows the published write-up, a label that the result is resear
 
 - Evidence pages show published results from files under version control, not live job results. Jobs from the sandboxed workers have no page yet.
 - No user management in the UI; users and tokens are still made with the backend CLI.
-- The dashboard binds to loopback like the API until deployment hardening (M14).
+- The dashboard binds to loopback like the API until deployment hardening (M14). (M14 update: the Compose deployment puts it behind Caddy on an internal network.)
 
 ## Results
 

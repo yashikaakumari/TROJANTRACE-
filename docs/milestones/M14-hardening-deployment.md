@@ -14,8 +14,8 @@ A way to run the control plane (API, PostgreSQL, dashboard) on one host with Doc
   - Caddy terminates TLS for browsers and sets HSTS.
   - The API and the database sit on an internal network with no route out and no published port. The dashboard reaches the API over TLS and trusts only the private CA.
   - Every container runs with a read-only root filesystem, all Linux capabilities dropped, `no-new-privileges`, a non-root user (except where an image needs root to start), memory and process limits, and a `tmpfs` for scratch space.
-  - Secrets are files mounted with Compose `secrets`, never environment variables, so `docker inspect` does not show them: the passport signing key, the database password, and the database URL.
-  - `deploy/init.sh` creates them with mode 0600.
+  - Secrets are files, never environment variables, so `docker inspect` does not show them: the passport signing key, the TLS keys, the database password, and the database URL.
+  - A one-shot `setup` service (`trojantrace-passport setup`) creates them with mode 0600 in a volume on first start, and each service mounts only its own folder, read-only. (The first draft of this plan had a host script and Compose `secrets`; file-based Compose secrets keep the host's owner and mode, which would have forced the services to run as root to read them.)
 - **Dashboard cookie.** A `TT_SECURE_COOKIE` setting marks the session cookie `Secure` when TLS ends at a proxy in front of the dashboard.
 - **Scans in CI.**
   - **Secrets:** gitleaks over the full git history.

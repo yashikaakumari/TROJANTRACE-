@@ -2,8 +2,8 @@
 
 Each caller key (a user, or a client address before authentication) gets a
 bucket of ``capacity`` requests that refills at ``rate_per_second``. This
-protects one server process; a shared limiter for several processes is part
-of deployment hardening (M14).
+protects one server process, which is how the Compose deployment runs the
+API (M14); several processes would each keep their own buckets.
 """
 
 from __future__ import annotations
