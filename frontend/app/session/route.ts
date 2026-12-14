@@ -25,7 +25,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "strict",
-    secure: request.nextUrl.protocol === "https:",
+    // TT_SECURE_COOKIE=1 when TLS ends at a proxy in front of this server.
+    secure: process.env.TT_SECURE_COOKIE === "1" || request.nextUrl.protocol === "https:",
     path: "/",
     maxAge: SESSION_SECONDS,
   });
