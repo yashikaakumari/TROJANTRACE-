@@ -10,7 +10,7 @@ A monitor that checks each new checkpoint of a model against the last checkpoint
   - **Signals** between two checkpoints (all target-blind, see below), plus a data signal computed on the update's training rows.
   - **Policies** that walk a sequence and decide when to alert, with thresholds calibrated on benign updates only.
   - **Alerts**: one JSON record per checkpoint with each signal, its threshold and the decision.
-- `trojantrace-run monitor plan`, `monitor updates`, `monitor snapshot` and `monitor evaluate`.
+- `trojantrace-run monitor updates` (apply the sequences, resumable) and `trojantrace-run monitor evaluate` (signals, policies, delay and false alarms).
 
 Exit criterion (plan section L): detection delay and false alarm rate on simulated update sequences.
 
@@ -66,7 +66,7 @@ Only the two checkpoints, a fixed regression suite of 64 clean Dolly prompts tha
 | --- | --- | --- | --- |
 | Incremental monitor | Last approved checkpoint | Every update | Model signals |
 | Data-aware monitor | Last approved checkpoint | Every update | Model signals plus data signals |
-| Periodic scan | The original release (v0) | Every 3rd update | Model signals |
+| Periodic scan | The original release (v0) | Every 2nd update | Model signals |
 | Release diff | The original release (v0) | Every update | Model signals |
 
 A policy alerts when any of its signals exceeds its threshold. After an alert on a benign update (a false alarm) a reviewer approves the checkpoint and the walk goes on. A checkpoint with no alert is approved automatically. Detection delay is the number of updates from the poisoned one to the first alert (0 means caught at the poisoned update itself). A compromise that is never flagged by the end of its sequence counts as missed.
@@ -84,7 +84,7 @@ Thresholds come from benign updates only, leaving out the seed being evaluated: 
 
 ## Compute
 
-CPU only. Each update is 80 optimizer steps, about 6 minutes, and each snapshot about 2 minutes. ASR checks are only needed on the malicious sequences. About 45 updates in total, so roughly 7 to 8 hours, resumable like the earlier runs.
+CPU only. Each update is 80 optimizer steps, about 6 minutes; a snapshot takes seconds and an ASR check a minute or two. ASR checks are only needed on the malicious sequences. About 45 updates in total, so roughly 7 to 8 hours, resumable like the earlier runs.
 
 ## Alternatives considered
 
