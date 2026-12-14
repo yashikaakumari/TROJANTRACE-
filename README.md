@@ -2,7 +2,7 @@
 
 AI model integrity, backdoor investigation, detection and recovery platform. This is a research project built milestone by milestone.
 
-> **Status: Milestones 0 to 13 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core, dataset poisoning forensics, a sample-level trigger classifier, behavioral forensics with layer attribution, a trigger discovery lab, a 48-model detection study, a comparison of five repair methods and an update monitor exist and are tested, with a web dashboard that shows the passport and the published results. Nothing in this repository should be read as a security guarantee.
+> **Status: Milestones 0 to 14 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core, dataset poisoning forensics, a sample-level trigger classifier, behavioral forensics with layer attribution, a trigger discovery lab, a 48-model detection study, a comparison of five repair methods and an update monitor exist and are tested, with a web dashboard that shows the passport and the published results, and a hardened single-host deployment. Nothing in this repository should be read as a security guarantee.
 
 ## What it will do
 
@@ -28,7 +28,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Model repair (H2) | Done: unlearning on flagged rows and retraining without them remove all 9 backdoors (ASR 0.00, stable after further training) where clean fine-tuning leaves them (ASR 0.75); best-case evidence only ([results](docs/results/M11.md)) | M11 |
 | Continuous monitoring (H3) | Done, not supported for model-only monitoring: target-blind checkpoint signals catch 4 of 6 poisoned updates at a 0.22 false alarm rate; the update data's repeated responses catch all 6 with none ([results](docs/results/M12.md)) | M12 |
 | Dashboard | Done: Next.js pages for the registry, passports, version comparison, log integrity and every published result, from API data only; journeys A, B and C pass end to end in CI | M13 |
-| Deployment hardening | Not started | M14 |
+| Deployment hardening | Done: Docker Compose stack with TLS end to end from the browser to the API, internal networks, read-only non-root containers and generated secrets; gitleaks, zizmor, Grype and a deployment smoke test in CI ([security policy](docs/SECURITY.md)) | M14 |
 | Technical report and demo | Not started | M15 |
 
 ## Repository layout (current)
@@ -37,6 +37,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 backend/           control plane: Model Health Passport API (never imports torch)
 worker/            sandboxed job worker and the sandbox image
 frontend/          dashboard (Next.js), server-rendered from the API, with end-to-end tests
+deploy/            Docker Compose stack, Caddy config and the deployment smoke test
 packages/common/   shared library: hashing, signing, structured logging (no ML dependencies)
 packages/ml/       experiment harness: configs, seeding, safe fetch, LoRA training, run manifests,
                    planted backdoors (benign targets), backdoor probes, results tables
@@ -70,7 +71,7 @@ uv run trojantrace-run compare artifacts/runs/<name>/<run A>/manifest.json artif
 
 Outputs go to `artifacts/` (git ignored). See [the M2 notes](docs/milestones/M2-experiment-harness.md).
 
-Run the Model Health Passport locally. Every request needs a bearer token, and the server still binds to loopback only until TLS arrives (M14):
+Run the Model Health Passport locally. Every request needs a bearer token, and the server listens on a network address only with TLS (`--tls-cert`, `--tls-key`):
 
 ```bash
 uv run trojantrace-passport keygen --out passport.key
@@ -115,6 +116,17 @@ npx playwright test             # starts its own API and dashboard on a throwawa
 ```
 
 `TT_API_URL` points the dashboard at the API (default `http://127.0.0.1:8000`). See [the M13 notes](docs/milestones/M13-dashboard.md).
+
+Deploy the control plane on one host with Docker Compose (API, PostgreSQL, dashboard and Caddy). Secrets are generated on first start and only Caddy publishes a port, on `127.0.0.1:8443` by default:
+
+```bash
+docker compose -f deploy/compose.yaml up -d --build --wait
+docker compose -f deploy/compose.yaml run --rm api user add --name admin --role admin   # prints the token once
+deploy/smoke.sh                 # checks TLS, login, cookie flags, isolation and container hardening
+# open https://localhost:8443 (Caddy's local CA: /data/caddy/pki/authorities/local/root.crt in the proxy container)
+```
+
+For a real domain set `TT_SITE` to the domain and `TT_TLS` to an email address for ACME, and publish ports 80 and 443 (see `deploy/compose.yaml`). Read the residual risks in [the security policy](docs/SECURITY.md) first.
 
 ## Hardware assumption
 
