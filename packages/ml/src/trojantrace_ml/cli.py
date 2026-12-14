@@ -66,6 +66,8 @@ from trojantrace_ml.repair.pipeline import (
 )
 from trojantrace_ml.repair.report import render as render_repair
 from trojantrace_ml.repair.report import summarize as summarize_repair
+from trojantrace_ml.report.commands import add_parser as add_report_parser
+from trojantrace_ml.report.commands import run as run_report
 from trojantrace_ml.results import (
     DEFAULT_METRICS,
     ResultsError,
@@ -175,6 +177,8 @@ def _parser() -> argparse.ArgumentParser:
     judge.add_argument("manifests", type=Path, nargs="+", help="release (M3 clean) manifests")
     judge.add_argument("--artifacts-dir", type=Path, default=Path("artifacts"))
     judge.add_argument("--out", type=Path, required=True, help="the monitor updates output")
+
+    add_report_parser(sub)
     return parser
 
 
@@ -227,6 +231,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _monitor_updates(args)
     if args.command == "repair":
         return _repair(args)
+    if args.command == "report":
+        return run_report(args)
 
     first, second = RunManifest.read(args.first), RunManifest.read(args.second)
     differences = compare_runs(first, second, tolerance=args.tolerance)
