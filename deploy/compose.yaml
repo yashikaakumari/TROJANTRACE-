@@ -1,0 +1,169 @@
+# TrojanTrace X control plane on one host: PostgreSQL, the API, the dashboard
+# and Caddy. See docs/milestones/M14-hardening-deployment.md.
+#
+#   docker compose -f deploy/compose.yaml up -d --build --wait
+#   docker compose -f deploy/compose.yaml run --rm api user add --name admin --role admin
+#   open https://localhost:8443
+#
+# Only Caddy publishes a port, on loopback unless TT_BIND says otherwise.
+# Workers are not part of this stack: they need the Docker socket, which
+# would give a container control of the host, so they run on other machines.
+
+name: trojantrace
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  user: "10001:10001"
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-api-image: &api-image
+  image: ${TT_API_IMAGE:-trojantrace-api:local}
+  build:
+    context: ..
+    dockerfile: backend/Dockerfile
+
+services:
+  # One-shot: creates the signing key, the private CA, the API's TLS
+  # certificate and the database password in the `secrets` volume. A finished
+  # setup is left alone on later starts.
+  setup:
+    <<: [*hardened, *api-image]
+    restart: "no"
+    network_mode: none
+    command: ["setup", "--dir", "/secrets"]
+    volumes:
+      - secrets:/secrets
+      # Mounting the empty Caddy volume here first gives it to uid 10001
+      # (the image owns /caddy-data), so Caddy can run without root.
+      - caddy_data:/caddy-data
+    mem_limit: 256m
+    pids_limit: 64
+
+  db:
+    # postgres:16, pinned by digest on 2026-12-04 (as in CI).
+    image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+    <<: *hardened
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    environment:
+      POSTGRES_USER: tt
+      POSTGRES_DB: trojantrace
+      POSTGRES_PASSWORD_FILE: /run/tt/db/password
+      # A subfolder, so initdb (running as 10001) creates and owns it.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - { type: volume, source: secrets, target: /run/tt/db, read_only: true, volume: { subpath: db } }
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/postgresql:size=1m,uid=10001,gid=10001,mode=0700
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tt", "-d", "trojantrace"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [data]
+    mem_limit: 1g
+    pids_limit: 200
+
+  api:
+    <<: [*hardened, *api-image]
+    depends_on:
+      db: { condition: service_healthy }
+    command:
+      - serve
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8443"
+      - --key
+      - /run/tt/api/signing.key
+      - --tls-cert
+      - /run/tt/api/server.pem
+      - --tls-key
+      - /run/tt/api/server.key
+      - --quarantine
+      - /quarantine
+      - --evidence-dir
+      - /evidence
+    environment:
+      TT_DATABASE_URL_FILE: /run/tt/api/database_url
+    volumes:
+      - quarantine:/quarantine
+      - { type: volume, source: secrets, target: /run/tt/api, read_only: true, volume: { subpath: api } }
+      - { type: bind, source: ../docs/results, target: /evidence, read_only: true }
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8443), 2).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [data, back]
+    mem_limit: 1g
+    pids_limit: 200
+
+  dashboard:
+    image: ${TT_DASHBOARD_IMAGE:-trojantrace-dashboard:local}
+    build:
+      context: ../frontend
+    <<: *hardened
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      TT_API_URL: https://api:8443
+      NODE_EXTRA_CA_CERTS: /run/tt/public/ca.pem
+      TT_SECURE_COOKIE: "1"
+    volumes:
+      - { type: volume, source: secrets, target: /run/tt/public, read_only: true, volume: { subpath: public } }
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/.next/cache:size=64m,uid=10001,gid=10001,mode=0700
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [back, front]
+    mem_limit: 512m
+    pids_limit: 200
+
+  proxy:
+    # caddy:2.11-alpine (v2.11.9), pinned by digest on 2026-12-14.
+    image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    <<: *hardened
+    depends_on:
+      dashboard: { condition: service_healthy }
+    environment:
+      TT_SITE: ${TT_SITE:-localhost}
+      TT_TLS: ${TT_TLS:-internal}
+    ports:
+      # For a public domain with ACME, publish 80:8080 and 443:8443 instead.
+      - "${TT_BIND:-127.0.0.1}:${TT_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    tmpfs:
+      - /config:size=8m,uid=10001,gid=10001,mode=0700
+      - /tmp:size=16m,mode=1777
+    networks: [front, edge]
+    mem_limit: 256m
+    pids_limit: 100
+
+networks:
+  # internal: no route to the internet and no published ports.
+  data: { internal: true }   # API and database
+  back: { internal: true }   # dashboard and API
+  front: { internal: true }  # Caddy and dashboard
+  edge: {}                   # Caddy only: published port and ACME
+
+volumes:
+  secrets:
+  pgdata:
+  quarantine:
+  caddy_data:

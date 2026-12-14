@@ -1,0 +1,32 @@
+# The only service with a published port. It terminates TLS for browsers and
+# forwards to the dashboard on a private network.
+#   TT_SITE  the site address (default localhost)
+#   TT_TLS   "internal" (default) for a certificate from Caddy's own local CA,
+#            or an email address to get a public certificate via ACME for a
+#            real domain (then publish ports 80 and 443; see compose.yaml).
+{
+	admin off
+	skip_install_trust
+	http_port 8080
+	https_port 8443
+	servers {
+		# Only TCP is published, so do not advertise HTTP/3 (UDP).
+		protocols h1 h2
+	}
+}
+
+{$TT_SITE:localhost} {
+	tls {$TT_TLS:internal}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# The dashboard only ever receives a login form.
+	request_body {
+		max_size 64KB
+	}
+
+	reverse_proxy dashboard:3000
+}
