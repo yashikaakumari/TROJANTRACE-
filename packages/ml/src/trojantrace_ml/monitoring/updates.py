@@ -27,10 +27,20 @@ from transformers import PreTrainedModel, PreTrainedTokenizerBase
 from trojantrace_common.hashing import hash_directory
 from trojantrace_common.structured_logging import get_logger
 from trojantrace_ml.attack_eval import generate_greedy, is_target
-from trojantrace_ml.config import AttackConfig, TrainingConfig
-from trojantrace_ml.data import Record
+from trojantrace_ml.behavior.probes import probe_suite, used_record_ids
+from trojantrace_ml.config import AttackConfig, ExperimentConfig, TrainingConfig
+from trojantrace_ml.data import Record, load_jsonl_records
 from trojantrace_ml.data import tokenize_records as tokenize
-from trojantrace_ml.monitoring.plan import ATTACKS, SequencePlan, Update, UpdateData
+from trojantrace_ml.forensics.groundtruth import dataset_path
+from trojantrace_ml.manifest import RunManifest
+from trojantrace_ml.monitoring.plan import (
+    ATTACKS,
+    SUITE_SEED,
+    SUITE_SIZE,
+    SequencePlan,
+    Update,
+    UpdateData,
+)
 from trojantrace_ml.monitoring.signals import response_logprobs
 from trojantrace_ml.poisoning import insert_trigger, records_sha256, seeded_rng
 from trojantrace_ml.training import make_loader, train_lora
@@ -59,6 +69,35 @@ class UpdateSettings:
     asr_probes: int = 50
     max_new_tokens: int = 16
     generation_batch: int = 8
+
+
+@dataclass(frozen=True, slots=True)
+class Prepared:
+    """The source rows, the regression suite, and every row updates must not use."""
+
+    records: list[Record]
+    suite: list[Record]
+    exclude: set[str]
+
+
+def prepare(
+    manifests: Sequence[RunManifest], artifacts_root: Path, suite_size: int = SUITE_SIZE
+) -> Prepared:
+    """Load the dataset the release models were trained on and pick the suite.
+
+    The suite and the update rows avoid every row the release runs trained or
+    evaluated on, and updates avoid the suite.
+
+    Raises:
+        ValueError: no manifests, or not enough unused rows for the suite.
+    """
+    if not manifests:
+        raise ValueError("at least one release manifest is needed")
+    config = ExperimentConfig.model_validate(manifests[0].config)
+    records = load_jsonl_records(dataset_path(manifests[0], config, artifacts_root))
+    used = used_record_ids(records, config.data, sorted({m.seed for m in manifests}))
+    suite = probe_suite(records, used, suite_size, SUITE_SEED)
+    return Prepared(records, suite, used | {r.record_id for r in suite})
 
 
 def save_snapshot(logprobs: torch.Tensor, path: Path) -> None:
