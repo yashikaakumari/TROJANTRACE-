@@ -56,3 +56,17 @@ An evidence page shows the published write-up, a label that the result is resear
 - Evidence pages show published results from files under version control, not live job results. Jobs from the sandboxed workers have no page yet.
 - No user management in the UI; users and tokens are still made with the backend CLI.
 - The dashboard binds to loopback like the API until deployment hardening (M14).
+
+## Results
+
+- Exit criterion met: the three journeys pass end to end, locally and in CI (job "Dashboard"), against the real API on a throwaway SQLite database. The test setup creates admin, viewer and worker accounts with the backend CLI, registers two versions of a demo LoRA model (1.1 changes the adapter and adds a README), adds a signed note, and starts the API with `--evidence-dir docs/results`.
+  - **A.** The overview shows 1 model and an intact log; the registry, the 1.1 passport (digest and events), the comparison of 1.0 with 1.1 (one file changed, one added), the log check and the M6 evidence page all render from the API.
+  - **B.** As a viewer, the M11 page shows the repair table (ASR before, after and after the stability check, with retention) and the commit the numbers came from.
+  - **C.** The M12 page shows each policy's detections, mean delay and false alarm rate.
+  - Session and permission cases: a wrong token is refused; the session cookie is httpOnly and SameSite=Strict and not visible to page scripts; a worker account sees "Your role does not allow this." on the registry and is refused `evidence:read`; signing out clears the cookie and the next page goes to the login; every page carries the nonce CSP; a cross-site login post gets 403. Any console error, which includes a CSP violation, fails a journey.
+- Two bugs were found only by running the browser tests, and fixed:
+  - `Referrer-Policy: no-referrer` makes Chrome send `Origin: null` on form posts, so the same-origin check refused every real login. The policy is now `same-origin`, which still sends no referrer to other sites.
+  - Redirects after login were absolute URLs built from the server's own host name (`localhost`), which differed from the one the browser used (`127.0.0.1`), so `form-action 'self'` blocked them. Redirects are now relative paths.
+- Backend: 679 tests pass (12 skipped locally: PostgreSQL and containment run in their CI jobs); ruff, mypy (strict, 151 files), Bandit and pip-audit are clean.
+- Frontend: ESLint, `tsc --noEmit` (strict) and the production build are clean; `npm audit` reports 0 vulnerabilities over the pinned lockfile.
+- What is not covered: there is no page for live job results from the workers, no user management in the UI, and no accessibility audit beyond semantic HTML, labelled forms and a skip link. Only Chromium is tested.
