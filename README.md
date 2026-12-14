@@ -2,7 +2,7 @@
 
 AI model integrity, backdoor investigation, detection and recovery platform. This is a research project built milestone by milestone.
 
-> **Status: Milestones 0 to 11 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core, dataset poisoning forensics, a sample-level trigger classifier, behavioral forensics with layer attribution, a trigger discovery lab, a 48-model detection study and a comparison of five repair methods exist and are tested. There is no dashboard and no continuous monitoring yet. Nothing in this repository should be read as a security guarantee.
+> **Status: Milestones 0 to 12 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core, dataset poisoning forensics, a sample-level trigger classifier, behavioral forensics with layer attribution, a trigger discovery lab, a 48-model detection study, a comparison of five repair methods and an update monitor exist and are tested. There is no dashboard yet. Nothing in this repository should be read as a security guarantee.
 
 ## What it will do
 
@@ -26,7 +26,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Trigger discovery lab | Done: finds the rare-token trigger as top candidate in 2 of 3 models; misses phrase triggers; every candidate passing the check was a false discovery ([results](docs/results/M9.md)) | M9 |
 | Multi-signal detection (H1) | Done, inconclusive: on 48 models single signals already reach AUROC 1.00 because the known fixed target leaks into normal behavior, so fusion could not show a gain ([results](docs/results/M10.md)) | M10 |
 | Model repair (H2) | Done: unlearning on flagged rows and retraining without them remove all 9 backdoors (ASR 0.00, stable after further training) where clean fine-tuning leaves them (ASR 0.75); best-case evidence only ([results](docs/results/M11.md)) | M11 |
-| Continuous monitoring (H3) | Not started | M12 |
+| Continuous monitoring (H3) | Done, not supported for model-only monitoring: target-blind checkpoint signals catch 4 of 6 poisoned updates at a 0.22 false alarm rate; the update data's repeated responses catch all 6 with none ([results](docs/results/M12.md)) | M12 |
 | Dashboard | Not started | M13 |
 | Deployment hardening | Not started | M14 |
 | Technical report and demo | Not started | M15 |
