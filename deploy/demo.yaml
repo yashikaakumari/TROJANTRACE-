@@ -1,0 +1,29 @@
+# Demo only: a one-shot service that registers a benign demo model, used by
+# deploy/demo/record.sh. It is behind the `demo` profile, so a normal
+# `up` never starts it.
+#
+#   docker compose -f deploy/compose.yaml -f deploy/demo.yaml --profile demo run --rm -T demo-seed < token
+
+services:
+  demo-seed:
+    image: ${TT_API_IMAGE:-trojantrace-api:local}
+    profiles: [demo]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "10001:10001"
+    restart: "no"
+    depends_on:
+      api: { condition: service_healthy }
+    entrypoint: ["python", "-I", "/demo/seed.py"]
+    environment:
+      TT_API_URL: https://api:8443
+      TT_CA_FILE: /run/tt/public/ca.pem
+    volumes:
+      - { type: volume, source: secrets, target: /run/tt/public, read_only: true, volume: { subpath: public } }
+      - { type: bind, source: ./demo/seed.py, target: /demo/seed.py, read_only: true }
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    networks: [back]
+    mem_limit: 256m
+    pids_limit: 64
