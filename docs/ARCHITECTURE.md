@@ -40,7 +40,8 @@ Each component is a separate workspace member with its own dependencies. This le
 | `discovery` | Trigger search by embedding inversion and greedy coordinate gradient, candidates ranked by effect over the adapter-off reference and checked on held-out probes (M9) |
 | `population` | M10 population plan, per-model features in four groups, and the fusion detector with leave-one-family-out evaluation (M10) |
 | `repair` | Repair arms for LoRA models (clean and layer-limited fine-tuning, unlearning, ablation, retraining without flagged rows), repaired checkpoints with an audit manifest that never overwrite the original, and before/after/stability evaluation with a comparison table (M11) |
-| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` / `forensics` / `classifier` / `behavior` / `discover` / `population` / `repair` |
+| `monitoring` | Update sequences on approved adapters with an update manifest per checkpoint, target-blind checkpoint signals (weight change, output KL, top-token gain) and update-data signals, and alert policies calibrated on benign updates (M12) |
+| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` / `forensics` / `classifier` / `behavior` / `discover` / `population` / `repair` / `monitor` |
 
 The manifest on disk is the source of truth for a run; MLflow is only an index over manifests.
 
