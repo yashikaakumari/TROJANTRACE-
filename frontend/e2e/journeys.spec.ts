@@ -68,7 +68,7 @@ test.describe("Journey B: a backdoor was found, can it be repaired?", () => {
     await signIn(page, stack().tokens.viewer);
     await expect(page.getByTestId("role")).toHaveText("viewer");
     await nav(page).getByRole("link", { name: "All results" }).click();
-    await expect(page.getByRole("heading", { name: "Evidence", exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("heading", { name: "Evidence", exact: true })).toBeVisible();
     await page.getByRole("main").getByRole("link", { name: "Model repair (H2)" }).click();
     await expect(page.getByRole("heading", { name: "Model repair (H2)" })).toBeVisible();
     const table = page.getByTestId("repair-table");
