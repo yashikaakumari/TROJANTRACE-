@@ -83,6 +83,9 @@ def _parser() -> argparse.ArgumentParser:
         metavar="NAME=PUBLIC_KEY_PEM",
         help="trust a worker account's result-signing public key (repeatable)",
     )
+    serve.add_argument(
+        "--evidence-dir", type=Path, help="published results to serve read-only (docs/results)"
+    )
     return parser
 
 
@@ -218,6 +221,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         rate_burst=args.rate_burst,
         rate_per_second=args.rate_per_second,
         worker_keys=worker_keys,
+        evidence_dir=args.evidence_dir,
     )
 
 
@@ -285,10 +289,12 @@ def _serve(  # pragma: no cover
     rate_burst: int,
     rate_per_second: float,
     worker_keys: dict[str, VerifyKey],
+    evidence_dir: Path | None = None,
 ) -> int:
     import uvicorn
 
     from trojantrace_backend.api import create_app
+    from trojantrace_backend.evidence import EvidenceStore
     from trojantrace_backend.jobs.queue import JobQueue
     from trojantrace_backend.passport.service import PassportService
     from trojantrace_backend.passport.store import EventStore
@@ -307,6 +313,7 @@ def _serve(  # pragma: no cover
         limiter=RateLimiter(capacity=rate_burst, rate_per_second=rate_per_second),
         jobs=JobQueue(engine),
         worker_keys=worker_keys,
+        evidence=None if evidence_dir is None else EvidenceStore(evidence_dir),
     )
     uvicorn.run(app, host=host, port=port)
     return 0

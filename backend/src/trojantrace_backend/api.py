@@ -15,6 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from trojantrace_backend.evidence import EvidenceError, EvidenceNotFoundError, EvidenceStore
 from trojantrace_backend.jobs.queue import (
     FAILED,
     Job,
@@ -27,6 +28,7 @@ from trojantrace_backend.passport.chain import Checkpoint, EventRecord
 from trojantrace_backend.passport.service import (
     MAX_MANIFEST_FILES,
     ConflictError,
+    ModelSummary,
     NotFoundError,
     PassportError,
     PassportService,
@@ -79,6 +81,46 @@ class VersionModel(_Strict):
     file_count: int
     registered_seq: int
     registered_at: str
+
+
+class ModelModel(_Strict):
+    """A registered model name and its latest version."""
+
+    name: str
+    version_count: int
+    latest_version: str
+    latest_registered_at: str
+
+
+class MeModel(_Strict):
+    """The caller, as the API sees them."""
+
+    username: str
+    role: str
+    permissions: list[str]
+
+
+class EvidenceEntryModel(_Strict):
+    """A published result in the catalog."""
+
+    id: str
+    title: str
+    area: str
+    question: str
+    available: bool
+
+
+class EvidenceModel(_Strict):
+    """A published result: the write-up, its data, and the hash of each file."""
+
+    id: str
+    title: str
+    area: str
+    question: str
+    markdown: str
+    markdown_sha256: str
+    data: Any
+    data_sha256: str | None
 
 
 class EventRequest(_Strict):
@@ -217,6 +259,15 @@ def _version(summary: VersionSummary) -> VersionModel:
     )
 
 
+def _model(summary: ModelSummary) -> ModelModel:
+    return ModelModel(
+        name=summary.name,
+        version_count=summary.version_count,
+        latest_version=summary.latest_version,
+        latest_registered_at=summary.latest_registered_at,
+    )
+
+
 def _event(record: EventRecord) -> EventModel:
     return EventModel(
         seq=record.seq,
@@ -257,11 +308,13 @@ def create_app(
     limiter: RateLimiter,
     jobs: JobQueue,
     worker_keys: Mapping[str, VerifyKey],
+    evidence: EvidenceStore | None = None,
 ) -> FastAPI:
     """Build the API around already configured services.
 
     ``worker_keys`` maps each worker account's username to the public key
-    its supervisor signs result bundles with.
+    its supervisor signs result bundles with. Without ``evidence`` the
+    catalog of published results is empty.
     """
     app = FastAPI(
         title="TrojanTrace X Model Health Passport",
@@ -336,9 +389,43 @@ def create_app(
     async def _job_invalid(_: Request, exc: JobError) -> JSONResponse:
         return JSONResponse(status_code=400, content={"detail": str(exc)})
 
+    @app.exception_handler(EvidenceNotFoundError)
+    async def _evidence_missing(_: Request, exc: EvidenceNotFoundError) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(EvidenceError)
+    async def _evidence_invalid(_: Request, exc: EvidenceError) -> JSONResponse:
+        return JSONResponse(status_code=500, content={"detail": str(exc)})
+
     @app.exception_handler(PassportError)
     async def _invalid(_: Request, exc: PassportError) -> JSONResponse:
         return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+    evidence_read = [Depends(require(Permission.EVIDENCE_READ))]
+
+    @app.get("/me")
+    def me(principal: Principal = authenticated) -> MeModel:
+        return MeModel(
+            username=principal.username,
+            role=principal.role.value,
+            permissions=sorted(p.value for p in Permission if principal.can(p)),
+        )
+
+    @app.get("/models", dependencies=read)
+    def models() -> list[ModelModel]:
+        return [_model(m) for m in service.models()]
+
+    @app.get("/evidence", dependencies=evidence_read)
+    def evidence_index() -> list[EvidenceEntryModel]:
+        if evidence is None:
+            return []
+        return [EvidenceEntryModel(**entry) for entry in evidence.list()]
+
+    @app.get("/evidence/{ident}", dependencies=evidence_read)
+    def evidence_item(ident: str) -> EvidenceModel:
+        if evidence is None:
+            raise EvidenceNotFoundError(f"no published result {ident!r}")
+        return EvidenceModel(**evidence.get(ident))
 
     @app.post("/models", status_code=201, dependencies=write)
     def register(request: RegisterRequest) -> VersionModel:

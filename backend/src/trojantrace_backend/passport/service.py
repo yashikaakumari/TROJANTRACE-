@@ -63,6 +63,16 @@ class VersionSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class ModelSummary:
+    """A registered model name and its most recent version."""
+
+    name: str
+    version_count: int
+    latest_version: str
+    latest_registered_at: str
+
+
+@dataclass(frozen=True, slots=True)
 class Comparison:
     """File level difference between two versions' manifests."""
 
@@ -167,6 +177,25 @@ class PassportService:
         if not found:
             raise NotFoundError(f"model {name!r} is not registered")
         return found
+
+    def models(self) -> list[ModelSummary]:
+        """Every registered model name, sorted, with its latest version."""
+        latest: dict[str, EventRecord] = {}
+        counts: dict[str, int] = {}
+        for record in self._store.records():
+            if record.event_type == REGISTERED:
+                name = record.payload["name"]
+                latest[name] = record
+                counts[name] = counts.get(name, 0) + 1
+        return [
+            ModelSummary(
+                name=name,
+                version_count=counts[name],
+                latest_version=latest[name].payload["version"],
+                latest_registered_at=latest[name].recorded_at,
+            )
+            for name in sorted(latest)
+        ]
 
     def passport(self, name: str, version: str) -> tuple[EventRecord, list[EventRecord]]:
         """The registration record and every event about this version.

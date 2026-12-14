@@ -54,13 +54,15 @@ class Permission(StrEnum):
     CHECKPOINT = "checkpoint"
     JOBS_SUBMIT = "jobs:submit"
     JOBS_WORK = "jobs:work"
+    EVIDENCE_READ = "evidence:read"
 
 
 ROLE_PERMISSIONS: Final[dict[Role, frozenset[Permission]]] = {
-    Role.VIEWER: frozenset({Permission.PASSPORT_READ}),
+    Role.VIEWER: frozenset({Permission.PASSPORT_READ, Permission.EVIDENCE_READ}),
     Role.ANALYST: frozenset(
         {
             Permission.PASSPORT_READ,
+            Permission.EVIDENCE_READ,
             Permission.PASSPORT_WRITE,
             Permission.UPLOAD,
             Permission.JOBS_SUBMIT,
