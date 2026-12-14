@@ -48,6 +48,9 @@ from trojantrace_ml.forensics.pipeline import (
 from trojantrace_ml.forensics.report import render_summary, summarize_reports
 from trojantrace_ml.manifest import RunManifest
 from trojantrace_ml.monitoring.plan import sequence_rows, sequences
+from trojantrace_ml.monitoring.policy import compute_signals
+from trojantrace_ml.monitoring.policy import evaluate as evaluate_monitoring
+from trojantrace_ml.monitoring.policy import render as render_monitoring
 from trojantrace_ml.monitoring.updates import measure_release, prepare, run_sequence
 from trojantrace_ml.population.features import extract
 from trojantrace_ml.population.fusion import evaluate_population
@@ -168,6 +171,10 @@ def _parser() -> argparse.ArgumentParser:
     updates.add_argument("--repo-root", type=Path, default=Path())
     updates.add_argument("--out", type=Path, required=True)
     updates.add_argument("--sequence", action="append", dest="sequences", help="only these")
+    judge = monitor_steps.add_parser("evaluate", help="signals, policies and detection delay")
+    judge.add_argument("manifests", type=Path, nargs="+", help="release (M3 clean) manifests")
+    judge.add_argument("--artifacts-dir", type=Path, default=Path("artifacts"))
+    judge.add_argument("--out", type=Path, required=True, help="the monitor updates output")
     return parser
 
 
@@ -215,6 +222,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "population":
         return _population(args)
     if args.command == "monitor":
+        if args.step == "evaluate":
+            return _monitor_evaluate(args)
         return _monitor_updates(args)
     if args.command == "repair":
         return _repair(args)
@@ -510,6 +519,40 @@ def _monitor_updates(args: argparse.Namespace) -> int:  # pragma: no cover  (rea
             trainable_loader=load_trainable_adapter,
             git_commit=git.commit,
         )
+    return 0
+
+
+def _monitor_evaluate(args: argparse.Namespace) -> int:  # pragma: no cover  (real adapters)
+    releases = {m.seed: m for m in (load_manifest(path) for path in args.manifests)}
+    prepared = prepare(list(releases.values()), args.artifacts_dir)
+    signals_dir = args.out / "signals"
+    signals_dir.mkdir(parents=True, exist_ok=True)
+    found = []
+    for plan in sequences(sorted(releases)):
+        rows = sequence_rows(prepared.records, plan, prepared.exclude)
+        try:
+            signals = compute_signals(
+                plan,
+                args.out / plan.name,
+                adapter_dir(releases[plan.seed], args.artifacts_dir),
+                {k: v.rows for k, v in rows.items()},
+            )
+        except FileNotFoundError as exc:
+            _log.warning("sequence_unfinished", sequence=plan.name, error=str(exc))
+            continue
+        (signals_dir / f"{plan.name}.json").write_text(
+            json.dumps(signals.to_json(), indent=2) + "\n", encoding="utf-8"
+        )
+        found.append(signals)
+    try:
+        summary = evaluate_monitoring(found)
+    except ValueError as exc:
+        _log.error("monitor_evaluation_failed", error=str(exc))
+        return 1
+    markdown = render_monitoring(summary)
+    (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (args.out / "summary.md").write_text(markdown, encoding="utf-8")
+    print(markdown, end="")
     return 0
 
 
