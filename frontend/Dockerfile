@@ -22,6 +22,11 @@ COPY . .
 RUN npm run build
 
 FROM ${NODE_IMAGE}
+# Apply Debian security updates published after the base image was built
+# (the image scan in CI fails on fixable high or critical findings).
+RUN apt-get update --error-on=any \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 # The server needs node only: remove npm, npx and corepack, and the image's
 # default user, then add the same uid the other services use.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \

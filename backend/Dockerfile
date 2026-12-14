@@ -34,6 +34,11 @@ RUN --mount=type=secret,id=build_ca,required=false \
     && uv sync --frozen --no-dev --no-editable --package trojantrace-backend
 
 FROM ${PYTHON_IMAGE}
+# Apply Debian security updates published after the base image was built
+# (the image scan in CI fails on fixable high or critical findings).
+RUN apt-get update --error-on=any \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 # Nothing installs packages at run time; remove the installer.
 RUN python -m pip uninstall --yes pip \
     && groupadd --gid 10001 tt \
