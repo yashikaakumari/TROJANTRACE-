@@ -1,0 +1,14 @@
+# Sources and lockfile only; never local builds, dependencies, test state or secrets.
+node_modules
+.next
+out
+test-results
+playwright-report
+e2e/.state
+*.tsbuildinfo
+next-env.d.ts
+.env*
+*.pem
+*.key
+Dockerfile
+.dockerignore

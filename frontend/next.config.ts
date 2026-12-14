@@ -9,6 +9,9 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
+  // The container image runs the self-contained server (see Dockerfile);
+  // local development and the end-to-end tests use `next start`.
+  output: process.env.TT_STANDALONE === "1" ? "standalone" : undefined,
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {
