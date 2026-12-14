@@ -4,6 +4,7 @@ node_modules
 out
 test-results
 playwright-report
+demo-results
 e2e/.state
 *.tsbuildinfo
 next-env.d.ts
