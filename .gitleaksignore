@@ -1,3 +1,5 @@
 # Reviewed false positives, by exact fingerprint (commit:file:rule:line).
-# A type annotation, `_key: Ed25519PrivateKey`, not a secret.
+# The private key field's type annotation in signing.py, not a secret.
 c9d8eb25a761edeefa0505bd5adaf7b88448eb89:packages/common/src/trojantrace_common/signing.py:generic-api-key:88
+# The first version of this file quoted that annotation in a comment.
+7961b74bdbff1aecba8c18fe21881e0512edcfa6:.gitleaksignore:generic-api-key:2
