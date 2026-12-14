@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design only, except `packages/common`, `packages/ml` and the Passport part of `backend/`. Section G of the [Phase 0 plan](PHASE0_PLAN.md) is the source of truth until components are built; this file is updated as each one lands.
+Status: `packages/common`, `packages/ml`, `backend/`, `worker/` and `frontend/` are built; deployment (M14) is not. Section G of the [Phase 0 plan](PHASE0_PLAN.md) is the source of truth until components are built; this file is updated as each one lands.
 
 ## Core rule
 
@@ -14,7 +14,7 @@ A trusted **control plane** (FastAPI, PostgreSQL, Next.js) never loads model wei
 | Control plane API: Model Health Passport | `backend/` | Passport (M4); tokens, RBAC, rate limits, upload quarantine, job queue, PostgreSQL and migrations (M5) |
 | Sandboxed worker | `worker/` | Supervisor and sandbox image (M5); only a safetensors inspector so far |
 | ML experiment harness | `packages/ml` | Implemented (M2) |
-| Dashboard | `frontend/` | Planned (M13) |
+| Dashboard | `frontend/` | Server-rendered pages over the API: registry, passports, comparison, log integrity and published results (M13) |
 
 ## Why a uv workspace
 
@@ -57,7 +57,8 @@ The manifest on disk is the source of truth for a run; MLflow is only an index o
 | `security.uploads` | Streams uploads with a size limit, refuses pickle and zip content, validates safetensors headers, stores accepted files read-only under their SHA-256 |
 | `jobs.queue` | Database job queue; compare-and-set claims with renewable leases; expired leases are retried until attempts run out |
 | `schema`, `migrations` | Alembic migrations for SQLite and PostgreSQL; a test checks they match the models |
-| `api`, `cli` | FastAPI routes behind bearer auth (401), permission checks (403) and rate limits (429); `trojantrace-passport keygen`, `pubkey`, `hash`, `user`, `migrate`, `serve` (loopback only) |
+| `evidence` | Read-only store for the published result documents (`docs/results/`): an allow list of ids, no symlinks, regular files under 4 MB, each returned with its SHA-256 (M13) |
+| `api`, `cli` | FastAPI routes behind bearer auth (401), permission checks (403) and rate limits (429), including `GET /me`, `GET /models` and `GET /evidence[/{id}]` for the dashboard; `trojantrace-passport keygen`, `pubkey`, `hash`, `user`, `migrate`, `serve` (loopback only) |
 
 ## Worker (`worker/`)
 
@@ -70,6 +71,21 @@ The manifest on disk is the source of truth for a run; MLflow is only an index o
 The signing key never enters the container. A signature shows which worker reported a result, not that the result is true.
 
 All Passport state is derived from the event log, so everything the API returns is covered by the chain. The control plane receives digest manifests and never opens model files; `tests/unit/backend/test_no_ml_imports.py` fails if it imports torch or other ML libraries.
+
+## Dashboard (`frontend/`)
+
+Next.js (App Router, TypeScript strict) with no client-side data fetching, analytics, third-party scripts or remote fonts.
+
+| Part | Role |
+| --- | --- |
+| `app/session`, `app/logout` | Route handlers. Login posts the token to the dashboard's own server, which checks it with `GET /me` and keeps it in an httpOnly, SameSite=Strict cookie (8 hours). Posts from another origin are refused |
+| `lib/api` | Server-side API client: sends the cookie's token as a bearer token, sends the user to the login page on 401, and turns 403 and other failures into a typed result that pages show as a refusal |
+| `app/(dashboard)` | Server-rendered pages: overview, registry, version passport, comparison, log integrity, evidence index and one page per published result |
+| `components/Markdown` | Renders the published write-ups without raw HTML; only https links become links |
+| `proxy.ts` | A fresh nonce per request and a strict Content Security Policy (`default-src 'self'`, nonce scripts and styles, `frame-ancestors 'none'`, `form-action 'self'`) |
+| `e2e/` | Playwright tests that start the real API on a throwaway SQLite database, register two versions, and walk journeys A, B and C plus session and permission cases |
+
+The API's roles still decide what each user sees; the dashboard adds no permissions of its own.
 
 ## Integrity vs. behavior
 
