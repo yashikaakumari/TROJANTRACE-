@@ -41,7 +41,8 @@ Each component is a separate workspace member with its own dependencies. This le
 | `population` | M10 population plan, per-model features in four groups, and the fusion detector with leave-one-family-out evaluation (M10) |
 | `repair` | Repair arms for LoRA models (clean and layer-limited fine-tuning, unlearning, ablation, retraining without flagged rows), repaired checkpoints with an audit manifest that never overwrite the original, and before/after/stability evaluation with a comparison table (M11) |
 | `monitoring` | Update sequences on approved adapters with an update manifest per checkpoint, target-blind checkpoint signals (weight change, output KL, top-token gain) and update-data signals, and alert policies calibrated on benign updates (M12) |
-| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` / `forensics` / `classifier` / `behavior` / `discover` / `population` / `repair` / `monitor` |
+| `report` | Technical report from a template with result placeholders (typed numbers are refused), a traceability table, one MLflow index run per results file, and a verifier that rebuilds and compares (M15) |
+| `runner`, `cli` | Run lifecycle and `trojantrace-run run` / `compare` / `summarize` / `forensics` / `classifier` / `behavior` / `discover` / `population` / `repair` / `monitor` / `report` |
 
 The manifest on disk is the source of truth for a run; MLflow is only an index over manifests.
 
@@ -104,6 +105,8 @@ browser ──HTTPS──> Caddy ──HTTP, internal──> dashboard ──TLS
 | `proxy` | Caddy 2.11 (digest) | front, edge | HTTPS, HSTS, 64 KB request limit; the only published port |
 
 All four networks except `edge` are internal: no published ports and no route out. Every container is read-only, drops all capabilities, sets `no-new-privileges` and runs as uid 10001. `deploy/smoke.sh` checks these properties against the running stack in CI.
+
+`deploy/demo.yaml` adds a `demo-seed` service behind the `demo` profile, so a normal `up` never starts it. It registers a benign demo model over the private TLS, and `deploy/demo/record.sh` then records the demo video with Playwright through Caddy.
 
 ## Integrity vs. behavior
 

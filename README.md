@@ -2,7 +2,7 @@
 
 AI model integrity, backdoor investigation, detection and recovery platform. This is a research project built milestone by milestone.
 
-> **Status: Milestones 0 to 14 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core, dataset poisoning forensics, a sample-level trigger classifier, behavioral forensics with layer attribution, a trigger discovery lab, a 48-model detection study, a comparison of five repair methods and an update monitor exist and are tested, with a web dashboard that shows the passport and the published results, and a hardened single-host deployment. Nothing in this repository should be read as a security guarantee.
+> **Status: Milestones 0 to 15 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core, dataset poisoning forensics, a sample-level trigger classifier, behavioral forensics with layer attribution, a trigger discovery lab, a 48-model detection study, a comparison of five repair methods and an update monitor exist and are tested, with a web dashboard that shows the passport and the published results, a hardened single-host deployment, and a [technical report](docs/report/REPORT.md) whose every number is generated from the published results. Nothing in this repository should be read as a security guarantee.
 
 ## What it will do
 
@@ -29,7 +29,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Continuous monitoring (H3) | Done, not supported for model-only monitoring: target-blind checkpoint signals catch 4 of 6 poisoned updates at a 0.22 false alarm rate; the update data's repeated responses catch all 6 with none ([results](docs/results/M12.md)) | M12 |
 | Dashboard | Done: Next.js pages for the registry, passports, version comparison, log integrity and every published result, from API data only; journeys A, B and C pass end to end in CI | M13 |
 | Deployment hardening | Done: Docker Compose stack with TLS end to end from the browser to the API, internal networks, read-only non-root containers and generated secrets; gitleaks, zizmor, Grype and a deployment smoke test in CI ([security policy](docs/SECURITY.md)) | M14 |
-| Technical report and demo | Not started | M15 |
+| Technical report and demo | Done: [report](docs/report/REPORT.md) generated from the published results, every number traced to its results file and MLflow runs and checked in CI; a recorded demo of journeys A, B and C against the Compose stack (`deploy/demo/record.sh`) | M15 |
 
 ## Repository layout (current)
 
@@ -126,6 +126,21 @@ deploy/smoke.sh                 # checks TLS, login, cookie flags, isolation and
 # open https://localhost:8443 (Caddy's local CA: /data/caddy/pki/authorities/local/root.crt in the proxy container)
 ```
 
+Record the demo video (journeys A, B and C in a real browser, on a fresh stack, with a benign demo model):
+
+```bash
+deploy/demo/record.sh           # writes frontend/demo-results/trojantrace-demo.webm
+```
+
+Rebuild or check the technical report:
+
+```bash
+uv run trojantrace-run report build    # docs/report/REPORT.md and traceability.json from docs/results/*.json
+uv run trojantrace-run report verify   # what CI runs, with --no-mlflow; the MLflow store is local only
+```
+
+Each milestone's command is listed in [the report's reproducing section](docs/report/REPORT.md#reproducing).
+
 For a real domain set `TT_SITE` to the domain and `TT_TLS` to an email address for ACME, and publish ports 80 and 443 (see `deploy/compose.yaml`). Read the residual risks in [the security policy](docs/SECURITY.md) first.
 
 ## Hardware assumption
@@ -134,6 +149,7 @@ Milestones 0 to 2 run on any laptop CPU; the M2 Qwen3-0.6B baseline is sized for
 
 ## Documentation
 
+- [Technical report](docs/report/REPORT.md)
 - [Phase 0 plan](docs/PHASE0_PLAN.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Threat model](docs/THREAT_MODEL.md)
