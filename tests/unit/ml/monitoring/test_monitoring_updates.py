@@ -16,6 +16,7 @@ from trojantrace_common.hashing import hash_directory
 from trojantrace_ml.config import LoraConfig, TinyModelSource
 from trojantrace_ml.data import Record
 from trojantrace_ml.monitoring.plan import ATTACKS, sequence_rows, sequences
+from trojantrace_ml.monitoring.policy import compute_signals
 from trojantrace_ml.monitoring.updates import (
     MANIFEST_NAME,
     RECORD_NAME,
@@ -180,3 +181,28 @@ def test_save_update_refuses_overwrite_and_parent_paths(release: Path, tmp_path:
         save_update(model, tmp_path / "v1", training={}, git_commit=None, **kwargs)  # type: ignore[arg-type]
     with pytest.raises(UpdateError, match="no adapter"):
         save_update(torch.nn.Linear(2, 2), tmp_path / "v9", training={}, git_commit=None, **kwargs)  # type: ignore[arg-type]
+
+
+def test_signals_from_a_finished_sequence(release: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    plan = sequences(updates=3)[1]
+    rows = sequence_rows(_records(), plan, set(), rows=6)
+    with pytest.raises(FileNotFoundError, match="not finished"):
+        compute_signals(plan, out / plan.name, release, {k: v.rows for k, v in rows.items()})
+    measure_release(
+        plan,
+        release,
+        Path("base"),
+        SUITE,
+        out / plan.name / "v0",
+        SETTINGS,
+        loader=_loader(_corpus()),
+        adapter_loader=_frozen,
+    )
+    _run(1, release, out)
+    signals = compute_signals(plan, out / plan.name, release, {k: v.rows for k, v in rows.items()})
+    assert set(signals.pairs) == {(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)}
+    assert all(v["weight_change"] > 0 for v in signals.pairs.values())
+    assert set(signals.data) == {1, 2, 3}
+    assert set(signals.attack) == {0, 1, 2, 3}
+    assert signals.compromise == plan.compromise
