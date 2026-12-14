@@ -2,7 +2,7 @@
 
 AI model integrity, backdoor investigation, detection and recovery platform. This is a research project built milestone by milestone.
 
-> **Status: Milestones 0 to 12 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core, dataset poisoning forensics, a sample-level trigger classifier, behavioral forensics with layer attribution, a trigger discovery lab, a 48-model detection study, a comparison of five repair methods and an update monitor exist and are tested. There is no dashboard yet. Nothing in this repository should be read as a security guarantee.
+> **Status: Milestones 0 to 13 complete.** The experiment harness, controlled backdoor runs, the signed Model Health Passport, the secure platform core, dataset poisoning forensics, a sample-level trigger classifier, behavioral forensics with layer attribution, a trigger discovery lab, a 48-model detection study, a comparison of five repair methods and an update monitor exist and are tested, with a web dashboard that shows the passport and the published results. Nothing in this repository should be read as a security guarantee.
 
 ## What it will do
 
@@ -27,7 +27,7 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 | Multi-signal detection (H1) | Done, inconclusive: on 48 models single signals already reach AUROC 1.00 because the known fixed target leaks into normal behavior, so fusion could not show a gain ([results](docs/results/M10.md)) | M10 |
 | Model repair (H2) | Done: unlearning on flagged rows and retraining without them remove all 9 backdoors (ASR 0.00, stable after further training) where clean fine-tuning leaves them (ASR 0.75); best-case evidence only ([results](docs/results/M11.md)) | M11 |
 | Continuous monitoring (H3) | Done, not supported for model-only monitoring: target-blind checkpoint signals catch 4 of 6 poisoned updates at a 0.22 false alarm rate; the update data's repeated responses catch all 6 with none ([results](docs/results/M12.md)) | M12 |
-| Dashboard | Not started | M13 |
+| Dashboard | Done: Next.js pages for the registry, passports, version comparison, log integrity and every published result, from API data only; journeys A, B and C pass end to end in CI | M13 |
 | Deployment hardening | Not started | M14 |
 | Technical report and demo | Not started | M15 |
 
@@ -35,6 +35,8 @@ TrojanTrace X aims to help teams answer, with evidence, whether an AI model was 
 
 ```
 backend/           control plane: Model Health Passport API (never imports torch)
+worker/            sandboxed job worker and the sandbox image
+frontend/          dashboard (Next.js), server-rendered from the API, with end-to-end tests
 packages/common/   shared library: hashing, signing, structured logging (no ML dependencies)
 packages/ml/       experiment harness: configs, seeding, safe fetch, LoRA training, run manifests,
                    planted backdoors (benign targets), backdoor probes, results tables
@@ -45,7 +47,6 @@ research/          literature review and paper database
 .github/workflows/ CI
 ```
 
-Planned top-level folders (`worker/`, `frontend/`) are created in the milestone that first puts real code in them, so the tree never contains empty placeholders.
 
 ## Development
 
@@ -99,6 +100,21 @@ curl -X POST localhost:8000/jobs -H "Authorization: Bearer $TOKEN" -H 'content-t
 ```
 
 See [the M4 notes](docs/milestones/M4-health-passport.md) and [the M5 notes](docs/milestones/M5-secure-platform-core.md).
+
+Run the dashboard next to the API (Node.js 22). It keeps the token in an httpOnly cookie and calls the API from the server, so the browser never sees it:
+
+```bash
+uv run trojantrace-passport serve --db artifacts/passport/passport.db --key passport.key \
+  --quarantine artifacts/quarantine --evidence-dir docs/results
+cd frontend
+npm ci                          # install scripts are off (.npmrc)
+npm run build && npx next start -p 3000 --hostname 127.0.0.1
+# open http://127.0.0.1:3000 and sign in with a token from `user add`
+npm run lint && npm run typecheck
+npx playwright test             # starts its own API and dashboard on a throwaway database
+```
+
+`TT_API_URL` points the dashboard at the API (default `http://127.0.0.1:8000`). See [the M13 notes](docs/milestones/M13-dashboard.md).
 
 ## Hardware assumption
 
