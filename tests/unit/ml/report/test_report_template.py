@@ -82,6 +82,7 @@ def test_unknown_format_is_refused() -> None:
         "It caught 75 % of them.",
         "a\nb 1.0",
         "Python 3.12 outside code",
+        "### Results\nASR 4.1 in a heading's body",
     ],
 )
 def test_lint_refuses_typed_results(text: str) -> None:
@@ -95,6 +96,7 @@ def test_lint_refuses_typed_results(text: str) -> None:
         "```\nlr = 0.0002\n```",
         "See [notes](docs/v1.2/notes.md).",
         "Milestone M3.1 and version v2.11.9 are names.",
+        "### 4.1 Controlled backdoors",
         "{{M11:arms/clean_finetune/asr_after}}",
     ],
 )

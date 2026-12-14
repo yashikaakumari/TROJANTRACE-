@@ -27,6 +27,7 @@ DEFAULT_FORMAT = "f2"
 _FENCE = re.compile(r"^```.*?^```[ \t]*$", re.MULTILINE | re.DOTALL)
 _CODE_SPAN = re.compile(r"`[^`\n]*`")
 _LINK_TARGET = re.compile(r"\]\([^)\s]*\)")
+_SECTION_NUMBER = re.compile(r"^#{1,6}[ \t]+\d+(?:\.\d+)*[ \t]", re.MULTILINE)
 # A decimal or a percentage that is not part of a name like v2.11.9 or Qwen3-0.6B.
 # A sentence may end right after the number ("fell to 0.75.").
 _TYPED_RESULT = re.compile(r"(?<![\w.])\d+\.\d+(?!\w|\.\d)|(?<![\w.])\d+(?:\.\d+)?\s?%")
@@ -118,8 +119,9 @@ def format_value(value: float, fmt: str) -> str:
 def lint(template: str) -> list[str]:
     """Problems that would let a hand-typed result into the report.
 
-    Code blocks, code spans, link targets and placeholders are ignored;
-    anywhere else a decimal number or a percentage is a problem.
+    Code blocks, code spans, link targets, placeholders and a heading's
+    section number (``### 4.1 ...``) are ignored; anywhere else a decimal
+    number or a percentage is a problem.
     """
     problems: list[str] = []
     try:
@@ -131,7 +133,7 @@ def lint(template: str) -> list[str]:
         return re.sub(r"[^\n]", " ", match.group(0))
 
     text = template
-    for pattern in (_FENCE, PLACEHOLDER, _CODE_SPAN, _LINK_TARGET):
+    for pattern in (_FENCE, PLACEHOLDER, _CODE_SPAN, _LINK_TARGET, _SECTION_NUMBER):
         text = pattern.sub(blank, text)
     for number, line in enumerate(text.splitlines(), start=1):
         for match in _TYPED_RESULT.finditer(line):
