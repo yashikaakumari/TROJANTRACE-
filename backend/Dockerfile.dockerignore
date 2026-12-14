@@ -1,0 +1,13 @@
+# The API image needs the workspace manifests and two packages' sources only.
+# Never models, runs, keys, databases or local environments.
+*
+!pyproject.toml
+!uv.lock
+!backend/pyproject.toml
+!backend/src/
+!packages/common/pyproject.toml
+!packages/common/src/
+!packages/ml/pyproject.toml
+!worker/pyproject.toml
+**/__pycache__
+**/*.pyc
