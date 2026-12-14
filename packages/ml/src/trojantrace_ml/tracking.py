@@ -42,6 +42,7 @@ def log_to_mlflow(manifest: RunManifest, manifest_path: Path, tracking_dir: Path
         The MLflow run ID, or ``None`` if logging failed.
     """
     os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+    os.environ.setdefault("MLFLOW_DISABLE_TELEMETRY", "true")  # nothing leaves the machine
     import mlflow
 
     tracking_dir.mkdir(parents=True, exist_ok=True)

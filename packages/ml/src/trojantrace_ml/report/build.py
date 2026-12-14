@@ -67,6 +67,7 @@ def index(
 ) -> dict[str, Any]:
     """Log one MLflow run per results file and return the index to commit."""
     os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+    os.environ.setdefault("MLFLOW_DISABLE_TELEMETRY", "true")  # nothing leaves the machine
     import mlflow
 
     wanted = numbers_by_source(template, results)
@@ -128,7 +129,9 @@ def _appendix(index_data: Mapping[str, Any]) -> str:
         "| Results | SHA-256 | MLflow index run | Training runs (with an MLflow run) |",
         "| --- | --- | --- | --- |",
     ]
-    for ident, entry in index_data["results"].items():
+    entries = index_data["results"]
+    for ident in sorted(entries, key=lambda i: int(i.removeprefix("M"))):
+        entry = entries[ident]
         upstream = entry["upstream"]
         logged = sum(1 for r in upstream if r["mlflow_run_id"])
         rows.append(
@@ -237,6 +240,7 @@ def _check_store(
     traceability: Mapping[str, Any], index_data: Mapping[str, Any], tracking_dir: Path
 ) -> list[str]:
     os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+    os.environ.setdefault("MLFLOW_DISABLE_TELEMETRY", "true")  # nothing leaves the machine
     from mlflow.entities import Run
     from mlflow.exceptions import MlflowException
     from mlflow.tracking import MlflowClient
