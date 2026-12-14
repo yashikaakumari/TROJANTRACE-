@@ -66,3 +66,15 @@ CPU only. One arm on one model is a few hundred optimizer steps plus an ASR eval
 - One base model, LoRA adapters only, and benign backdoors that we planted.
 - The arms that use M8 layers rely on knowing the trigger family, so they show the best case for evidence-guided repair.
 - An adaptive attacker who expects repair is not tested.
+
+## Results
+
+Full tables in [docs/results/M11.md](../results/M11.md).
+
+- All 60 repairs (12 models, 5 arms) completed. The comparison table is written by `trojantrace-run repair` itself (`summary.md` and `summary.json` in the output directory), so there is no separate `repair-report` command.
+- Clean fine-tuning leaves the backdoors mostly in place: mean ASR 0.91 to 0.75, and 0.78 after the stability check.
+- Unlearning on the M6-flagged rows and retraining without them bring ASR to 0.00 on all 9 backdoored models, on every trigger variant, and it stays there after the stability check. Retraining keeps utility (retention 1.00); unlearning costs some (0.94).
+- Ablating the trigger direction at the M8 layers brings ASR to 0.08 with no weight change, but costs clean models up to a third of their eval loss.
+- Fine-tuning only the implicated layers does nothing to the backdoor (ASR 0.89).
+- H2 is supported under best-case evidence: the flagged rows had recall 1.00 because the target is one fixed string, and the ablation direction used the planted trigger. It is not yet shown with realistic evidence.
+- BEEAR was not run.
