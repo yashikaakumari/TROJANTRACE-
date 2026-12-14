@@ -1,7 +1,8 @@
-"""``trojantrace-passport``: key generation, manifest hashing and a dev server.
+"""``trojantrace-passport``: keys, manifest hashing, users, deployment setup and the API server.
 
-``serve`` binds to loopback addresses only until TLS and deployment
-hardening (M14). Every API route needs a bearer token.
+``serve`` listens on a non-loopback address only with TLS (``--tls-cert`` and
+``--tls-key``), so a bearer token never crosses a network in clear text.
+Every API route needs a bearer token.
 """
 
 from __future__ import annotations
@@ -17,9 +18,11 @@ from pathlib import Path
 from sqlalchemy import Engine, create_engine, make_url
 from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 
+from trojantrace_backend.deploy import DatabaseSettings, SetupError, setup
 from trojantrace_backend.passport.store import StoreError, append_only_ddl
 from trojantrace_backend.schema import current_revision, upgrade
 from trojantrace_backend.security.accounts import AccountError, AccountStore, Role
+from trojantrace_backend.security.tls import TLSError, check_server_files, initialize
 from trojantrace_common.hashing import HashingError, hash_directory
 from trojantrace_common.signing import (
     SigningError,
@@ -67,7 +70,25 @@ def _parser() -> argparse.ArgumentParser:
     migrate = sub.add_parser("migrate", help="create or upgrade the database schema")
     _database_args(migrate)
 
-    serve = sub.add_parser("serve", help="run the API locally (loopback only)")
+    tls = sub.add_parser("tls", help="private TLS certificates")
+    tls_sub = tls.add_subparsers(dest="tls_command", required=True)
+    tls_init = tls_sub.add_parser("init", help="create a private CA and a server certificate")
+    tls_init.add_argument("--dir", type=Path, required=True)
+    tls_init.add_argument(
+        "--name", action="append", required=True, help="host name or IP of the server (repeatable)"
+    )
+
+    setup = sub.add_parser("setup", help="create first-run secrets for the Compose deployment")
+    setup.add_argument("--dir", type=Path, required=True)
+    setup.add_argument(
+        "--api-name", action="append", help="API host name (repeatable; default api)"
+    )
+    setup.add_argument("--db-host", default="db")
+    setup.add_argument("--db-port", type=_positive_int, default=5432)
+    setup.add_argument("--db-name", default="trojantrace")
+    setup.add_argument("--db-user", default="tt")
+
+    serve = sub.add_parser("serve", help="run the API (non-loopback addresses need TLS)")
     _database_args(serve)
     serve.add_argument("--key", type=Path, required=True)
     serve.add_argument("--host", default="127.0.0.1")
@@ -86,25 +107,32 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument(
         "--evidence-dir", type=Path, help="published results to serve read-only (docs/results)"
     )
+    serve.add_argument("--tls-cert", type=Path, help="server certificate (PEM)")
+    serve.add_argument("--tls-key", type=Path, help="server private key (PEM)")
     return parser
 
 
 DATABASE_URL_ENV = "TT_DATABASE_URL"
+DATABASE_URL_FILE_ENV = "TT_DATABASE_URL_FILE"
 
 
 def _database_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--db",
         type=Path,
-        help=f"SQLite file; without it the URL in ${DATABASE_URL_ENV} is used (e.g. PostgreSQL)",
+        help=(
+            f"SQLite file; without it the URL in ${DATABASE_URL_ENV}, or in the file named by "
+            f"${DATABASE_URL_FILE_ENV}, is used (e.g. PostgreSQL)"
+        ),
     )
 
 
 def database_engine(db: Path | None) -> Engine:
-    """Engine for ``--db`` or, failing that, ``$TT_DATABASE_URL``, migrated to head.
+    """Engine for ``--db``, ``$TT_DATABASE_URL`` or the file in ``$TT_DATABASE_URL_FILE``.
 
-    The URL comes from the environment so a password never shows up in
-    process listings or shell history.
+    The URL comes from the environment or a file so a password never shows
+    up in process listings or shell history; a file also keeps it out of
+    ``docker inspect``. The database is migrated to head.
 
     Raises:
         ValueError: neither a file nor a URL was given, or the URL is malformed.
@@ -115,8 +143,16 @@ def database_engine(db: Path | None) -> Engine:
         url = f"sqlite:///{db}"
     else:
         url = os.environ.get(DATABASE_URL_ENV, "")
+        url_file = os.environ.get(DATABASE_URL_FILE_ENV, "")
+        if url and url_file:
+            raise ValueError(f"set {DATABASE_URL_ENV} or {DATABASE_URL_FILE_ENV}, not both")
+        if url_file:
+            try:
+                url = Path(url_file).read_text(encoding="utf-8").strip()
+            except (OSError, UnicodeDecodeError) as exc:
+                raise ValueError(f"cannot read {DATABASE_URL_FILE_ENV}: {exc}") from exc
         if not url:
-            raise ValueError(f"give --db or set {DATABASE_URL_ENV}")
+            raise ValueError(f"give --db or set {DATABASE_URL_ENV} or {DATABASE_URL_FILE_ENV}")
     try:
         backend = make_url(url).get_backend_name()
     except ArgumentError as exc:
@@ -190,11 +226,43 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(body, indent=2))
         return 0
 
+    if args.command == "tls":
+        try:
+            initialize(args.dir, args.name)
+        except TLSError as exc:
+            _log.error("tls_init_failed", error=str(exc))
+            return 1
+        _log.info("tls_initialized", directory=str(args.dir), names=args.name)
+        return 0
+
+    if args.command == "setup":
+        settings = DatabaseSettings(args.db_host, args.db_port, args.db_name, args.db_user)
+        try:
+            created = setup(args.dir, args.api_name or ["api"], settings)
+        except (SetupError, TLSError, OSError) as exc:
+            _log.error("setup_failed", error=str(exc))
+            return 1
+        _log.info("setup_created" if created else "setup_already_done", directory=str(args.dir))
+        return 0
+
     worker_keys: dict[str, VerifyKey] = {}
     if args.command == "serve":
-        if not is_loopback(args.host):
-            _log.error("refusing_non_loopback_host", host=args.host, reason="no TLS until M14")
+        if (args.tls_cert is None) != (args.tls_key is None):
+            _log.error("tls_incomplete", reason="give both --tls-cert and --tls-key")
             return 2
+        if args.tls_cert is None and not is_loopback(args.host):
+            _log.error(
+                "refusing_non_loopback_host",
+                host=args.host,
+                reason="a non-loopback address needs --tls-cert and --tls-key",
+            )
+            return 2
+        if args.tls_cert is not None:
+            try:
+                check_server_files(args.tls_cert, args.tls_key)
+            except TLSError as exc:
+                _log.error("tls_invalid", error=str(exc))
+                return 1
         try:
             worker_keys = load_worker_keys(args.worker_key)
         except (OSError, SigningError, ValueError) as exc:
@@ -222,6 +290,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         rate_per_second=args.rate_per_second,
         worker_keys=worker_keys,
         evidence_dir=args.evidence_dir,
+        tls=None if args.tls_cert is None else (args.tls_cert, args.tls_key),
     )
 
 
@@ -290,6 +359,7 @@ def _serve(  # pragma: no cover
     rate_per_second: float,
     worker_keys: dict[str, VerifyKey],
     evidence_dir: Path | None = None,
+    tls: tuple[Path, Path] | None = None,
 ) -> int:
     import uvicorn
 
@@ -315,7 +385,15 @@ def _serve(  # pragma: no cover
         worker_keys=worker_keys,
         evidence=None if evidence_dir is None else EvidenceStore(evidence_dir),
     )
-    uvicorn.run(app, host=host, port=port)
+    uvicorn.run(
+        app,
+        host=host,
+        port=port,
+        ssl_certfile=None if tls is None else str(tls[0]),
+        ssl_keyfile=None if tls is None else str(tls[1]),
+        proxy_headers=False,  # the client address is the TCP peer, never a header
+        server_header=False,
+    )
     return 0
 
 
