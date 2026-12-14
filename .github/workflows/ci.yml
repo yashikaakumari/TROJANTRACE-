@@ -228,11 +228,15 @@ jobs:
         # anchore/grype:v0.122.1, pinned by digest on 2026-12-14. Fails on a
         # high or critical vulnerability that has a fixed version available.
         run: |
+          status=0
           for image in trojantrace-api:local trojantrace-dashboard:local; do
+            echo "::group::${image}"
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
               anchore/grype@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c \
-              "docker:${image}" --only-fixed --fail-on high
+              "docker:${image}" --only-fixed --fail-on high || status=1
+            echo "::endgroup::"
           done
+          exit "$status"
 
       - name: Start the stack
         run: docker compose -f deploy/compose.yaml up -d --no-build --wait --wait-timeout 180
