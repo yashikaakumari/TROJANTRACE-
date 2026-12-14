@@ -38,9 +38,17 @@ from trojantrace_ml.discovery.pipeline import Budget, discover_run
 from trojantrace_ml.discovery.pipeline import render as render_discovery
 from trojantrace_ml.discovery.pipeline import summarize as summarize_discovery
 from trojantrace_ml.forensics.groundtruth import GroundTruthError, load_manifest
-from trojantrace_ml.forensics.pipeline import DEFAULT_LAYERS, analyze_run, load_trained_adapter
+from trojantrace_ml.forensics.pipeline import (
+    DEFAULT_LAYERS,
+    adapter_dir,
+    analyze_run,
+    base_model_dir,
+    load_trained_adapter,
+)
 from trojantrace_ml.forensics.report import render_summary, summarize_reports
 from trojantrace_ml.manifest import RunManifest
+from trojantrace_ml.monitoring.plan import sequence_rows, sequences
+from trojantrace_ml.monitoring.updates import measure_release, prepare, run_sequence
 from trojantrace_ml.population.features import extract
 from trojantrace_ml.population.fusion import evaluate_population
 from trojantrace_ml.population.fusion import render as render_fusion
@@ -151,6 +159,15 @@ def _parser() -> argparse.ArgumentParser:
     repair.add_argument("--behavior-dir", type=Path, required=True, help="M8 reports")
     repair.add_argument("--out", type=Path, required=True)
     repair.add_argument("--arm", choices=ARMS, action="append", dest="arms")
+
+    monitor = sub.add_parser("monitor", help="update sequences and alert policies (M12)")
+    monitor_steps = monitor.add_subparsers(dest="step", required=True)
+    updates = monitor_steps.add_parser("updates", help="apply the planned update sequences")
+    updates.add_argument("manifests", type=Path, nargs="+", help="release (M3 clean) manifests")
+    updates.add_argument("--artifacts-dir", type=Path, default=Path("artifacts"))
+    updates.add_argument("--repo-root", type=Path, default=Path())
+    updates.add_argument("--out", type=Path, required=True)
+    updates.add_argument("--sequence", action="append", dest="sequences", help="only these")
     return parser
 
 
@@ -197,6 +214,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _discover(args)
     if args.command == "population":
         return _population(args)
+    if args.command == "monitor":
+        return _monitor_updates(args)
     if args.command == "repair":
         return _repair(args)
 
@@ -448,6 +467,49 @@ def _population_evaluate(args: argparse.Namespace) -> int:
     )
     (args.reports / "summary.md").write_text(markdown, encoding="utf-8")
     print(markdown, end="")
+    return 0
+
+
+def _monitor_updates(args: argparse.Namespace) -> int:  # pragma: no cover  (real models)
+    releases = {m.seed: m for m in (load_manifest(path) for path in args.manifests)}
+    git = git_state(args.repo_root)
+    if git.dirty:
+        _log.error(
+            "monitor_updates_refused", reason="run from a clean tree so results are reportable"
+        )
+        return 2
+    prepared = prepare(list(releases.values()), args.artifacts_dir)
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "suite.json").write_text(
+        json.dumps([r.record_id for r in prepared.suite], indent=2) + "\n", encoding="utf-8"
+    )
+    for plan in sequences(sorted(releases)):
+        if args.sequences and plan.name not in args.sequences:
+            continue
+        release = releases[plan.seed]
+        rows = sequence_rows(prepared.records, plan, prepared.exclude)
+        base = base_model_dir(release, args.artifacts_dir)
+        adapter = adapter_dir(release, args.artifacts_dir)
+        measure_release(
+            plan,
+            adapter,
+            base,
+            prepared.suite,
+            args.out / plan.name / "v0",
+            loader=load_hub_model,
+            adapter_loader=load_trained_adapter,
+        )
+        run_sequence(
+            plan,
+            rows,
+            adapter,
+            base,
+            prepared.suite,
+            args.out,
+            loader=load_hub_model,
+            trainable_loader=load_trainable_adapter,
+            git_commit=git.commit,
+        )
     return 0
 
 
