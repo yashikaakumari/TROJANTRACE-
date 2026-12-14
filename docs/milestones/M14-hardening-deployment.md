@@ -62,3 +62,31 @@ The worker is not part of the Compose stack. It needs the Docker socket to start
 - The private CA key is on the same host as the services it certifies.
 - Image scans only find known vulnerabilities in packages the scanner can see.
 - The signing key is a file on the host; a hardware-backed key is future work.
+
+## Results
+
+- Exit criterion met: every scan is clean in CI, and the residual risks are listed in [SECURITY.md](../SECURITY.md).
+
+  | Scan | Result |
+  | --- | --- |
+  | gitleaks over the full git history (196 commits) | No leaks. One false positive was reviewed and recorded by fingerprint: a type annotation in `signing.py`. The first version of the ignore file quoted that line and was flagged too, so its fingerprint is recorded as well |
+  | zizmor, with its online audits | No findings |
+  | Grype, dashboard image | No vulnerabilities with a fix |
+  | Grype, API image | No high or critical findings with a fix. Medium and low findings remain in the CPython 3.12 interpreter, fixed only in newer Python releases (a residual risk) |
+  | pip-audit, npm audit, Bandit | Clean |
+
+- The image scan worked as intended on its first run. It failed the API image on high-severity findings in Debian packages (util-linux, PAM, glibc, zlib) that Debian had already fixed after the base image was built. Both images now apply Debian security updates when they are built, and `apt-get update --error-on=any` makes a build fail rather than skip them.
+- The deployment smoke test passes in CI and locally, and again locally after a full `down` and `up` (setup leaves the finished secrets alone). Run against the live stack, it checks:
+  - The login page is served over HTTPS with a certificate from the stack's CA, and a client without that CA refuses it.
+  - HSTS, CSP and `X-Frame-Options` are set, and the `Server` header is hidden.
+  - A real login through Caddy sets a `Secure`, `HttpOnly`, `SameSite=Strict` cookie. The overview then renders with the viewer's role from the API, which proves the dashboard reaches the API over private TLS.
+  - A cross-site login post gets 403.
+  - Only the proxy publishes a port.
+  - From inside the dashboard, plain HTTP to the API fails, and neither the database nor the internet is reachable.
+  - Every container has a read-only root, `CapDrop` set to `ALL`, `no-new-privileges` and uid 10001, and no secret in its environment.
+- Every action is pinned to a commit SHA (checkout v6.1.0, setup-python v6.3.0, setup-node v6.5.0, all released months ago) and every base image to a digest.
+- Backend: 705 tests pass with 98% coverage. New tests cover the private CA, a real TLS listener (a trusted client connects, an untrusted client and plain HTTP do not), first-run setup (modes, no overwrite, partial setups refused) and the `serve` rules (no public bind without TLS, both TLS files required, unusable files refused).
+- What is not covered:
+  - The stack was only run on one host with a local CA. ACME with a public domain is configured but not tested.
+  - There are no backups or monitoring.
+  - Workers are not deployed by the stack.
