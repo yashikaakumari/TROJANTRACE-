@@ -1,6 +1,6 @@
 # Literature review (M1)
 
-Review date: 2026-12-04. Entries: 52 works in [papers.csv](papers.csv). For 37 of them the abstract or source page was read on the review date; the other 15 are well-established papers whose title, venue and link were checked but whose summary has not yet been re-read in full. Every number quoted here comes from the source's own abstract or page. Papers that become direct baselines get a full read before the milestone that uses them.
+Review date: 2026-12-04. Entries: 51 works in [papers.csv](papers.csv). For 36 of them the abstract or source page was read on the review date; the other 15 are well-established papers whose title, venue and link were checked but whose summary has not yet been re-read in full. Every number quoted here comes from the source's own abstract or page. Papers that become direct baselines get a full read before the milestone that uses them.
 
 ## Main conclusion
 
@@ -8,7 +8,7 @@ All three hypotheses are still worth testing, but none is as open as the Phase 0
 
 ## Search method
 
-- Sources: arXiv (cs.CR, cs.LG, cs.CL), IEEE S&P, ACL Anthology, NeurIPS, ICML, ICLR, AAAI proceedings pages, Anthropic research notes, program reports.
+- Sources: arXiv (cs.CR, cs.LG, cs.CL), IEEE S&P, ACL Anthology, NeurIPS, ICML, ICLR, AAAI proceedings pages, program reports.
 - Search strings used: "backdoor" or "trojan" combined with "LLM", "instruction tuning", "detection", "scanning", "trigger inversion", "unlearning", "removal", "data poisoning", "checkpoint", "model diffing", "continual fine-tuning", "persistence", "attention heads", "sparse autoencoder", "pickle", "model hub", "provenance".
 - Inclusion: peer-reviewed papers and widely used or very recent preprints; LLM and NLP work weighted highest.
 - Limitation: this is a broad review, not a full systematic review. Re-run the searches before writing the final report.
@@ -25,7 +25,6 @@ All three hypotheses are still worth testing, but none is as open as the Phase 0
 
 - Trigger recovery is hard. In the TDC 2023 LLM track, top methods reached recall of about 0.16, comparable to random sampling ([Maloyan et al.](https://arxiv.org/abs/2404.13660)).
 - Inverting the target instead of the trigger works much better: BAIT reports average detection ROC-AUC 0.98 against 0.61 for baselines over 153 LLMs ([Shen et al.](https://www.cs.purdue.edu/homes/cheng535/static/papers/sp25_bait.pdf)).
-- Representation signals are strong on intentionally built backdoors: linear probes caught sleeper agents with AUROC above 99%, with the authors' caveat that these are deliberately created proxies ([Anthropic](https://anthropic.com/research/probes-catch-sleeper-agents)).
 - Weight signals work across trojan competitions when a population of models is available ([Huster et al.](https://arxiv.org/abs/2411.03445)).
 - **Multi-signal detection already exists.** Neural Sentinel combines weight difference, trigger discovery, activation probing and output inspection in one scanner ([Tanveer](https://arxiv.org/abs/2611.28543)); it was evaluated on a 22-artifact cohort. SAE-feature classifiers outperform residual-stream and weight-diffing baselines ([Mahmoud et al.](https://arxiv.org/abs/2606.07963)).
 
@@ -64,7 +63,7 @@ Cells list reviewed work; "gap" marks cells where we found nothing directly addr
 | --- | --- | --- | --- | --- | --- |
 | Sample-level data forensics | Spectral, AC, influence functions, RFTC | ONION (input), partial | n/a | gap | n/a |
 | Trigger or target inversion | PICCOLO, DBS, BAIT | BAIT (targets), TDC shows trigger recall low | BAIT | gap | n/a |
-| Representation probes and SAEs | Probes, CAFT, Diff-SAE | Probes (proxies) | Diff-SAE (LoRA and full) | gap | n/a |
+| Representation probes and SAEs | CAFT, Diff-SAE | not reported | Diff-SAE (LoRA and full) | gap | n/a |
 | Weight analysis and diffing | Linear weight classifiers, model diffing | Model diffing | Model diffing, weight review | Single update only | n/a |
 | Multi-signal fusion | Neural Sentinel (22 artifacts) | not reported | Neural Sentinel | gap | n/a |
 | Generic repair | BEEAR, CROW, SANDE, MB-Defense | CROW, SANDE | CROW | Persistence studied from attack side only | n/a |
